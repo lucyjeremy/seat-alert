@@ -1,0 +1,27 @@
+# 우리 서버를 리눅스에 등록하는 파일. 컴퓨터가 껐다 켜지거나 서버가 죽어도 저절로 다시 켜진다.
+[Unit]
+Description=여석 알림 서버
+After=network-online.target
+Wants=network-online.target
+# DB가 오래 끊겨도 포기하지 않고 계속 다시 켜 본다.
+StartLimitIntervalSec=0
+
+[Service]
+User=seatalert
+# .env를 이 폴더에서 읽는다.
+WorkingDirectory=/opt/seat-alert
+# 메모리가 1GB뿐이라 자바가 쓰는 양을 정해둔다.
+ExecStart=/usr/bin/java -Xmx256m -XX:+UseSerialGC -jar seat-alert.jar --spring.profiles.active=prod
+# 자바는 systemctl stop으로 끄면 143으로 끝난다. 고장이 아니다.
+SuccessExitStatus=143
+Restart=always
+RestartSec=10
+
+# 서버가 뚫려도 이 컴퓨터의 다른 파일은 못 고치게 한다.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
