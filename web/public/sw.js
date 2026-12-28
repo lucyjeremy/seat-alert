@@ -14,12 +14,15 @@ self.addEventListener('push', (event) => {
   )
 })
 
-// 알림을 누르면 열려 있는 화면으로 가고, 없으면 새로 연다.
+// 알림을 누르면 그 과목 화면을 보여준다. 이미 열려 있는 화면이 있으면 그 화면을 옮기고, 없으면 새로 연다.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const { url } = event.notification.data
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      return windows.length > 0 ? windows[0].focus() : self.clients.openWindow(event.notification.data.url)
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      if (windows.length === 0) return self.clients.openWindow(url)
+      const opened = await windows[0].focus()
+      opened.postMessage({ type: 'open', url }) // 받는 쪽은 src/main.tsx
     }),
   )
 })

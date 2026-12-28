@@ -10,6 +10,11 @@ export async function fetchFavorites(): Promise<number[]> {
   return (await request('', 'GET')).json()
 }
 
+// 이 과목을 찜한 사람 수
+export async function fetchFavoriteCount(courseId: number): Promise<number> {
+  return (await request(`/${courseId}/count`, 'GET')).json()
+}
+
 export async function addFavorite(courseId: number): Promise<void> {
   await request(`/${courseId}`, 'PUT')
 }

@@ -1,6 +1,7 @@
 package com.seatalert.push;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -16,6 +17,9 @@ interface PushSubscriptionRepository extends JpaRepository<PushSubscription, Lon
 			where exists (select 1 from Favorite f where f.deviceId = s.deviceId and f.courseId = :courseId)
 			""")
 	List<Recipient> findRecipients(Long courseId);
+
+	@Query("select s from PushSubscription s join Device d on d.id = s.deviceId where d.token = :token")
+	Optional<PushSubscription> findByDeviceToken(String token);
 
 	// 기기에 주소가 없으면 넣고, 있으면 새 주소로 바꾼다.
 	@Modifying

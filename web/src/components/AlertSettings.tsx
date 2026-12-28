@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { sendTestAlert } from '../api/push'
 import { isIos, loadAlertStatus, turnOffAlerts, turnOnAlerts } from '../lib/pushAlerts'
 import type { AlertStatus } from '../lib/pushAlerts'
 import { AlertSchedule } from './AlertSchedule'
@@ -60,9 +61,13 @@ const TEXT: Record<AlertStatus, { title: string; body: ReactNode }> = {
 export function AlertSettings() {
   const queryClient = useQueryClient()
   const { data: status, isError, refetch } = useQuery({ queryKey: KEY, queryFn: loadAlertStatus })
+  const test = useMutation({ mutationFn: sendTestAlert })
   const { mutate, isPending, error } = useMutation({
     mutationFn: (turnOn: boolean) => (turnOn ? turnOnAlerts() : turnOffAlerts()),
-    onSuccess: (next) => queryClient.setQueryData(KEY, next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(KEY, next)
+      test.reset()
+    },
   })
 
   if (!status && !isError) return <div aria-hidden="true" className="mt-6 h-24 rounded-2xl bg-white" />
@@ -87,6 +92,24 @@ export function AlertSettings() {
             <p role="alert" className="mt-2 text-sm text-[#b64400]">
               {getErrorText(error)}
             </p>
+          )}
+          {!isError && status === 'on' && (
+            <div className="mt-1 text-sm">
+              <button
+                type="button"
+                disabled={test.isPending}
+                onClick={() => test.mutate()}
+                className="cursor-pointer py-2 font-medium underline underline-offset-4 disabled:cursor-default disabled:no-underline"
+              >
+                {test.isPending ? '보내는 중' : '시험 알림 받아보기'}
+              </button>
+              {test.isSuccess && <p role="status">보냈어요. 몇 초 안에 알림이 안 오면 기기 설정에서 알림을 확인해주세요.</p>}
+              {test.isError && (
+                <p role="alert" className="text-[#b64400]">
+                  보내지 못했어요. 알림을 껐다가 다시 켜보세요.
+                </p>
+              )}
+            </div>
           )}
         </div>
 

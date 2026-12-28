@@ -31,6 +31,10 @@ public class FavoriteService {
 				.orElse(List.of());
 	}
 
+	public long count(Long courseId) {
+		return favoriteRepository.countByCourseId(courseId);
+	}
+
 	// 기기는 처음 찜할 때 저장한다. 구경만 하고 간 기기는 남기지 않는다.
 	// 중간에 실패하면 기기를 저장한 것까지 모두 없던 일이 된다(@Transactional).
 	@Transactional

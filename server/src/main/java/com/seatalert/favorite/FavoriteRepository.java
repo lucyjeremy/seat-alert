@@ -11,6 +11,8 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 	@Query("select f.courseId from Favorite f where f.deviceId = :deviceId order by f.courseId")
 	List<Long> findCourseIds(Long deviceId);
 
+	long countByCourseId(Long courseId);
+
 	// 이미 찜했으면 아무 일도 하지 않는다.
 	@Modifying
 	@Query(value = "insert ignore into favorite (device_id, course_id) values (:deviceId, :courseId)", nativeQuery = true)

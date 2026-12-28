@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -103,6 +104,17 @@ class FavoriteApiTest {
 
 		expectFavorites(myPhone);
 		expectFavorites(otherPhone, courseIds.get(0), courseIds.get(1));
+	}
+
+	@Test
+	void 과목마다_찜한_기기_수를_센다() throws Exception {
+		add(myPhone, courseIds.get(0));
+		add(otherPhone, courseIds.get(0));
+		add(otherPhone, courseIds.get(1));
+
+		mockMvc.perform(get("/api/favorites/{id}/count", courseIds.get(0))).andExpect(content().string("2"));
+		mockMvc.perform(get("/api/favorites/{id}/count", courseIds.get(1))).andExpect(content().string("1"));
+		mockMvc.perform(get("/api/favorites/{id}/count", courseIds.get(2))).andExpect(content().string("0"));
 	}
 
 	@Test

@@ -1,8 +1,10 @@
 package com.seatalert.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -89,14 +91,17 @@ class SeatAlertTest {
 	private SeatAlerter alerterAt(String now) {
 		ZoneId korea = ZoneId.of("Asia/Seoul");
 		Clock clock = Clock.fixed(LocalDateTime.parse(now).atZone(korea).toInstant(), korea);
-		return new SeatAlerter(subscriptionRepository, periodRepository, alertSwitchRepository, (subscription, message) -> {
-			if (subscription.getEndpoint().endsWith("crash")) {
-				throw new IllegalStateException("시험용 오류");
-			}
-			sentTo.add(subscription.getEndpoint());
-			sentJson.add(message.json());
-			return results.getOrDefault(subscription.getEndpoint(), Result.SENT);
-		}, jsonMapper, clock);
+		return new SeatAlerter(subscriptionRepository, periodRepository, alertSwitchRepository, this::fakeSend,
+				jsonMapper, clock);
+	}
+
+	private Result fakeSend(PushSubscription subscription, PushMessage message) {
+		if (subscription.getEndpoint().endsWith("crash")) {
+			throw new IllegalStateException("시험용 오류");
+		}
+		sentTo.add(subscription.getEndpoint());
+		sentJson.add(message.json());
+		return results.getOrDefault(subscription.getEndpoint(), Result.SENT);
 	}
 
 	@Test
@@ -110,7 +115,8 @@ class SeatAlertTest {
 		alerter.alert(List.of(opening()));
 
 		assertThat(sentTo).containsExactly(PUSH + "mine");
-		assertThat(sentJson.getFirst()).contains("자리가 났어요", course.getName(), course.getSection() + "분반", "여석 2");
+		assertThat(sentJson.getFirst()).contains("자리가 났어요", course.getName(), course.getSection() + "분반", "여석 2",
+				"\"/courses/" + course.getId() + "\"");
 	}
 
 	@Test
@@ -237,6 +243,33 @@ class SeatAlertTest {
 
 		assertThat(sentJson.get(0)).contains("폐강, 탈락, 미신청", "10:00 확인");
 		assertThat(sentJson.get(1)).doesNotContain("폐강");
+	}
+
+	@Test
+	void 시험_알림은_부탁한_기기에만_보내고_멈춤_스위치를_따른다() throws Exception {
+		TestAlertService testAlert = new TestAlertService(subscriptionRepository, alertSwitchRepository, this::fakeSend,
+				jsonMapper);
+		subscribe(myPhone, PUSH + "mine");
+		subscribe(otherPhone, PUSH + "other");
+
+		testAlert.send(myPhone);
+		assertThat(sentTo).containsExactly(PUSH + "mine");
+
+		alertSwitchRepository.get().change(true, Instant.now());
+		assertThatThrownBy(() -> testAlert.send(myPhone)).hasMessageContaining("409");
+		assertThat(sentTo).hasSize(1);
+	}
+
+	@Test
+	void 알림을_안_켠_기기와_없어진_주소에는_시험_알림을_못_보낸다고_알려준다() throws Exception {
+		TestAlertService testAlert = new TestAlertService(subscriptionRepository, alertSwitchRepository, this::fakeSend,
+				jsonMapper);
+		mockMvc.perform(post("/api/push/test").cookie(new Cookie("device", myPhone))).andExpect(status().isNotFound());
+
+		subscribe(myPhone, PUSH + "gone");
+		results.put(PUSH + "gone", Result.GONE);
+		assertThatThrownBy(() -> testAlert.send(myPhone)).hasMessageContaining("404");
+		assertThat(subscriptionRepository.findByDeviceToken(myPhone)).isEmpty();
 	}
 
 	@ParameterizedTest

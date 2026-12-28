@@ -17,6 +17,11 @@ export async function savePushSubscription(subscription: PushSubscription): Prom
   })
 }
 
+// 이 기기로 시험 알림을 하나 보내달라고 한다.
+export async function sendTestAlert(): Promise<void> {
+  await request('/test', { method: 'POST' })
+}
+
 export async function removePushSubscription(): Promise<void> {
   await request('/subscription', { method: 'DELETE' })
 }

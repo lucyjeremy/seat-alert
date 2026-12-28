@@ -34,6 +34,12 @@ public class FavoriteController {
 		return favoriteService.list(deviceCookie.readOrCreate(request, response));
 	}
 
+	// 이 과목을 찜한 기기 수. 누가 찜했는지는 알려주지 않는다.
+	@GetMapping("/{courseId}/count")
+	public long count(@PathVariable Long courseId) {
+		return favoriteService.count(courseId);
+	}
+
 	@PutMapping("/{courseId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void add(@PathVariable Long courseId, HttpServletRequest request, HttpServletResponse response) {

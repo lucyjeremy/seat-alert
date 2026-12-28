@@ -3,6 +3,7 @@ package com.seatalert.push;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,12 +30,14 @@ class PushController {
 	}
 
 	private final PushSubscriptionService subscriptionService;
+	private final TestAlertService testAlertService;
 	private final WebPushSender webPushSender;
 	private final DeviceCookie deviceCookie;
 
-	PushController(PushSubscriptionService subscriptionService, WebPushSender webPushSender,
-			DeviceCookie deviceCookie) {
+	PushController(PushSubscriptionService subscriptionService, TestAlertService testAlertService,
+			WebPushSender webPushSender, DeviceCookie deviceCookie) {
 		this.subscriptionService = subscriptionService;
+		this.testAlertService = testAlertService;
 		this.webPushSender = webPushSender;
 		this.deviceCookie = deviceCookie;
 	}
@@ -62,5 +65,12 @@ class PushController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void remove(HttpServletRequest request, HttpServletResponse response) {
 		subscriptionService.remove(deviceCookie.readOrCreate(request, response));
+	}
+
+	// 이 기기에만 시험 알림을 보낸다.
+	@PostMapping("/test")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void sendTest(HttpServletRequest request, HttpServletResponse response) {
+		testAlertService.send(deviceCookie.readOrCreate(request, response));
 	}
 }

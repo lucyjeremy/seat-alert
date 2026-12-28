@@ -117,7 +117,7 @@ public class SeatAlerter {
 			body += "\n" + period.getNote();
 		}
 		String json = jsonMapper.writeValueAsString(
-				Map.of("title", "자리가 났어요", "body", body, "tag", topic, "url", "/?favorite=1"));
+				Map.of("title", "자리가 났어요", "body", body, "tag", topic, "url", "/courses/" + opening.courseId()));
 		return new PushMessage(topic, json);
 	}
 }
