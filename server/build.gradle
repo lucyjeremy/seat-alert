@@ -1,0 +1,50 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.1'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.seatalert'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(26)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'net.datafaker:datafaker:3.0.0'
+	implementation('nl.martijndwars:web-push:5.1.2') {
+		// 아래에서 새 버전을 넣는 것과, 우리가 안 쓰는 것은 뺀다.
+		exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'
+		exclude group: 'org.asynchttpclient', module: 'async-http-client'
+		exclude group: 'com.beust', module: 'jcommander'
+	}
+	implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
+	implementation 'org.apache.httpcomponents:httpasyncclient:4.1.5'
+	implementation 'org.bitbucket.b_c:jose4j:0.9.6'
+	runtimeOnly 'com.h2database:h2'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.named('bootRun') {
+	// 내 컴퓨터에서 켤 때는 이 컴퓨터에서만 접속되게 한다.
+	systemProperty 'server.address', '127.0.0.1'
+	// 가짜 여석을 바꾸는 개발용 버튼도 이때만 켠다.
+	systemProperty 'seat-alert.dev-tools', 'true'
+}
