@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
-// 개발용 주소는 완성본 화면에서 막혀 있어서 서버를 바로 부른다.
-const DEV = 'http://127.0.0.1:8081/api/dev'
+// 서버의 개발용 주소를 부른다. 완성본 화면에서는 막혀 있어서 서버를 바로 부른다.
+function callDev(request: APIRequestContext, method: string, path: string) {
+  return request.fetch(`http://127.0.0.1:8081/api/dev${path}`, { method, failOnStatusCode: true })
+}
 
 // 1분을 기다리지 않게, 가짜 여석을 바꾸고 바로 확인시킨다.
 async function changeSeats(request: APIRequestContext, courseId: number, seatsLeft: number) {
-  await request.put(`${DEV}/seats/${courseId}?seatsLeft=${seatsLeft}`)
-  return (await request.post(`${DEV}/seats/check`)).json()
+  await callDev(request, 'PUT', `/seats/${courseId}?seatsLeft=${seatsLeft}`)
+  return (await callDev(request, 'POST', '/seats/check')).json()
 }
 
 async function findCourseId(request: APIRequestContext, name: string, section: string): Promise<number> {
@@ -20,8 +22,8 @@ function heart(page: Page, name: string, section: string) {
 }
 
 test.afterEach(async ({ request }) => {
-  await request.put(`${DEV}/seats/failing?value=false`)
-  await request.delete(`${DEV}/clock`)
+  await callDev(request, 'PUT', '/seats/failing?value=false')
+  await callDev(request, 'DELETE', '/clock')
 })
 
 test('찜하면 새로고침해도 남고, 다른 기기에는 안 보인다', async ({ page, browser }) => {
@@ -67,16 +69,16 @@ test('여석을 세 번 이어서 못 읽으면 지금 확인 안 된다고 알�
   await page.goto('/')
   await heart(page, '새벽 산책 심리학', '001').click()
   await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
-  await request.post(`${DEV}/seats/check`)
-  await request.put(`${DEV}/seats/failing?value=true`)
-  for (let count = 0; count < 3; count++) await request.post(`${DEV}/seats/check`)
+  await callDev(request, 'POST', '/seats/check')
+  await callDev(request, 'PUT', '/seats/failing?value=true')
+  for (let count = 0; count < 3; count++) await callDev(request, 'POST', '/seats/check')
 
   await page.goto('/?favorite=1')
   await expect(page.getByText('지금 확인 안 됨')).toBeVisible()
 })
 
 test('고른 학년이 신청하는 날에만 알림을 보낸다고 보여준다', async ({ page, request }) => {
-  await request.put(`${DEV}/clock?now=2026-08-18T10:00:00`)
+  await callDev(request, 'PUT', '/clock?now=2026-08-18T10:00:00')
   await page.goto('/')
 
   await page.getByRole('button', { name: '3학년' }).click()
