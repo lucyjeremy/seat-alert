@@ -1,0 +1,19 @@
+// 기기 번호는 쿠키에 들어 있어서 브라우저가 알아서 같이 보낸다.
+async function request(path: string, method: string): Promise<Response> {
+  const response = await fetch(`/api/favorites${path}`, { method, signal: AbortSignal.timeout(10_000) })
+  if (!response.ok) throw new Error(`찜 요청이 실패했어요 (${response.status})`)
+  return response
+}
+
+// 이 기기가 찜한 과목의 id 목록
+export async function fetchFavorites(): Promise<number[]> {
+  return (await request('', 'GET')).json()
+}
+
+export async function addFavorite(courseId: number): Promise<void> {
+  await request(`/${courseId}`, 'PUT')
+}
+
+export async function removeFavorite(courseId: number): Promise<void> {
+  await request(`/${courseId}`, 'DELETE')
+}
