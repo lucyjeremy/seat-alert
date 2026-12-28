@@ -2,12 +2,15 @@
 
 찜해둔 과목의 여석이 0에서 늘어나면 폰으로 알려주는 웹입니다. 수강신청을 대신 해주지는 않습니다. 지금은 로그인 없이 과목을 찜하면 1분마다 가짜 여석을 확인하고, 0에서 늘어나면 웹 푸시로 알리는 것까지 만들었습니다. 알림은 고른 학년이 신청할 수 있는 날에만 보냅니다.
 
+주소: https://yeoseok.vercel.app
+
 > 학생이 만든 비공식 서비스입니다. 숙명여자대학교가 운영하지 않으며, 화면에 나오는 과목은 모두 가짜 예시입니다.
 
 ## 폴더
 
 - `web`: 화면 (React, TypeScript, Vite)
-- `server`: 서버 (Java 26, Spring Boot, H2)
+- `server`: 서버 (Java 26, Spring Boot. 내 컴퓨터에서는 H2, 배포한 서버에서는 MySQL)
+- `deploy`: 서버를 가상 컴퓨터에 올리는 파일
 
 ## 실행
 
@@ -36,9 +39,29 @@ cd server
 
 새 학기 수강신청 날짜는 `server/src/main/resources/db/migration`의 `V6__insert_2026_2_periods.sql`을 본떠 다음 번호의 파일을 새로 만들어 넣습니다.
 
-서버 테스트
+## 테스트
+
+깃허브에 올리면 자동으로 돌아갑니다.
 
 ```bash
 cd server
-./gradlew test
+./gradlew test    # 서버 규칙
 ```
+
+```bash
+cd web
+npm test          # 화면 조각
+npm run e2e       # 서버와 화면을 켜고 크롬으로 직접 눌러보기
+```
+
+## 배포
+
+화면은 main에 합치면 Vercel이 알아서 올립니다. `/api`로 시작하는 주소는 `web/vercel.json`이 서버로 넘깁니다.
+
+서버는 Git Bash에서 아래 명령으로 올립니다. 접속 열쇠(`~/.ssh/seat-alert`)가 있고, Azure 방화벽에 지금 인터넷 주소가 등록돼 있어야 합니다.
+
+```bash
+bash deploy/deploy.sh
+```
+
+가상 컴퓨터를 새로 만들었을 때만 `deploy/setup.sh`를 그 컴퓨터에서 한 번 실행하고, `/opt/seat-alert/.env`를 `server/.env.example`을 보고 채운 다음, DB 비밀번호를 `sudo set-db-password`로 넣습니다.
