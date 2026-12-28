@@ -2,7 +2,8 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const SERVER = 'http://127.0.0.1:8080'
+// 전체 흐름 테스트(e2e)는 다른 포트에 켠 서버를 쓴다.
+const SERVER = process.env.API_SERVER ?? 'http://127.0.0.1:8080'
 
 // https://vite.dev/config/
 export default defineConfig({

@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+
+// 개발용 주소는 완성본 화면에서 막혀 있어서 서버를 바로 부른다.
+const DEV = 'http://127.0.0.1:8081/api/dev'
+
+// 1분을 기다리지 않게, 가짜 여석을 바꾸고 바로 확인시킨다.
+async function changeSeats(request: APIRequestContext, courseId: number, seatsLeft: number) {
+  await request.put(`${DEV}/seats/${courseId}?seatsLeft=${seatsLeft}`)
+  return (await request.post(`${DEV}/seats/check`)).json()
+}
+
+async function findCourseId(request: APIRequestContext, name: string, section: string): Promise<number> {
+  const courses: { id: number; name: string; section: string }[] = await (await request.get('/api/courses')).json()
+  return courses.find((course) => course.name === name && course.section === section)!.id
+}
+
+function heart(page: Page, name: string, section: string) {
+  return page.getByRole('button', { name: `${name} ${section}분반 찜` })
+}
+
+test.afterEach(async ({ request }) => {
+  await request.put(`${DEV}/seats/failing?value=false`)
+  await request.delete(`${DEV}/clock`)
+})
+
+test('찜하면 새로고침해도 남고, 다른 기기에는 안 보인다', async ({ page, browser }) => {
+  await page.goto('/')
+  await heart(page, '바닷가 철학', '001').click()
+  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
+  await page.getByRole('button', { name: /다른 분반 \d+개도 찜하기/ }).click()
+
+  await page.goto('/?favorite=1')
+  await expect(heart(page, '바닷가 철학', '001')).toHaveAttribute('aria-pressed', 'true')
+  await expect(heart(page, '바닷가 철학', '002')).toHaveAttribute('aria-pressed', 'true')
+
+  const otherPhone = await browser.newPage({ baseURL: 'http://127.0.0.1:5174' })
+  await otherPhone.goto('/')
+  await expect(otherPhone.getByRole('button', { name: '찜한 과목만 0' })).toBeVisible()
+  await otherPhone.close()
+})
+
+test('자리가 나면 과목 화면에서 여석을 보고 과목번호를 복사한다', async ({ page, request }) => {
+  const id = await findCourseId(request, '바닷가 철학', '001')
+  await page.goto('/')
+  await heart(page, '바닷가 철학', '001').click()
+  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
+
+  await changeSeats(request, id, 0)
+  const result = await changeSeats(request, id, 2)
+  expect(result.openings).toMatchObject([{ courseId: id, before: 0, after: 2 }])
+  // 2에서 3이 된 것은 새로 난 자리가 아니다.
+  expect((await changeSeats(request, id, 3)).openings).toEqual([])
+
+  await page.goto(`/courses/${id}`)
+  await expect(page.getByRole('heading', { name: '바닷가 철학' })).toBeVisible()
+  await expect(page.getByText('얼마 안 남음')).toBeVisible()
+  await expect(page.getByText('명이 이 분반을 찜했어요.')).toBeVisible()
+  await expect(page.getByRole('link', { name: '수강신청 페이지로 가기' })).toHaveAttribute('href', /^https:/)
+
+  await page.getByRole('button', { name: '복사하기' }).click()
+  await expect(page.getByRole('button', { name: '복사했어요' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^DEMO\d+$/)
+})
+
+test('여석을 세 번 이어서 못 읽으면 지금 확인 안 된다고 알린다', async ({ page, request }) => {
+  await page.goto('/')
+  await heart(page, '새벽 산책 심리학', '001').click()
+  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
+  await request.post(`${DEV}/seats/check`)
+  await request.put(`${DEV}/seats/failing?value=true`)
+  for (let count = 0; count < 3; count++) await request.post(`${DEV}/seats/check`)
+
+  await page.goto('/?favorite=1')
+  await expect(page.getByText('지금 확인 안 됨')).toBeVisible()
+})
+
+test('고른 학년이 신청하는 날에만 알림을 보낸다고 보여준다', async ({ page, request }) => {
+  await request.put(`${DEV}/clock?now=2026-08-18T10:00:00`)
+  await page.goto('/')
+
+  await page.getByRole('button', { name: '3학년' }).click()
+  await expect(page.getByText('지금 보내는 중')).toBeVisible()
+
+  await page.getByRole('button', { name: '1학년' }).click()
+  await expect(page.getByRole('button', { name: '1학년' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('지금 보내는 중')).toBeHidden()
+})
+
+test('관리자가 멈추면 사용자 화면에도 멈췄다고 나온다', async ({ page }) => {
+  await page.goto('/admin')
+  await page.getByLabel('관리자 열쇠').fill('wrong')
+  await page.getByRole('button', { name: '들어가기' }).click()
+  await expect(page.getByText('열쇠가 맞지 않아요.')).toBeVisible()
+
+  await page.getByLabel('관리자 열쇠').fill('e2e-admin-key')
+  await page.getByRole('button', { name: '들어가기' }).click()
+  await page.getByRole('button', { name: '모든 알림 멈추기' }).click()
+  await expect(page.getByText('모든 알림을 멈췄어요')).toBeVisible()
+
+  const user = await page.context().newPage()
+  await user.goto('/')
+  await expect(user.getByText('지금은 모든 알림을 잠시 멈췄어요.')).toBeVisible()
+
+  await page.getByRole('button', { name: '알림 다시 보내기' }).click()
+  await expect(page.getByText('알림을 보내고 있어요')).toBeVisible()
+  await user.reload()
+  await expect(user.getByRole('heading', { name: '수강신청 기간' })).toBeVisible()
+  await expect(user.getByText('지금은 모든 알림을 잠시 멈췄어요.')).toBeHidden()
+})
