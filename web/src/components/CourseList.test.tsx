@@ -1,0 +1,71 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+import { makeCourse } from '../test/courses'
+import { renderPage, startFakeServer } from '../test/fakeServer'
+import { CourseList } from './CourseList'
+
+const courses = [
+  makeCourse({ id: 1, code: 'A', section: '001', name: '달빛 글쓰기' }),
+  makeCourse({ id: 2, code: 'A', section: '002', name: '달빛 글쓰기' }),
+  makeCourse({ id: 3, code: 'B', section: '001', name: '바닷가 철학', category: '전공' }),
+]
+
+function heart(name: string) {
+  return screen.findByRole('button', { name })
+}
+
+test('하트를 누르면 찜이 저장되고, 다른 분반도 한꺼번에 찜한다', async () => {
+  const server = startFakeServer({ courses })
+  renderPage(<CourseList />)
+
+  await userEvent.click(await heart('달빛 글쓰기 001분반 찜'))
+  expect(await heart('달빛 글쓰기 001분반 찜')).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(server.favorites).toEqual([1]))
+
+  await userEvent.click(screen.getByRole('button', { name: '다른 분반 1개도 찜하기' }))
+  await waitFor(() => expect(server.favorites).toEqual([1, 2]))
+  expect(await heart('바닷가 철학 001분반 찜')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('찜을 저장하지 못하면 하트를 되돌리고 알려준다', async () => {
+  startFakeServer({ courses, failing: ['PUT /api/favorites/3'] })
+  renderPage(<CourseList />)
+
+  await userEvent.click(await heart('바닷가 철학 001분반 찜'))
+
+  expect(await screen.findByText('찜을 바꾸지 못했어요. 다시 눌러주세요.')).toBeInTheDocument()
+  expect(await heart('바닷가 철학 001분반 찜')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('찜한 과목만 보고, 고른 조건은 주소에 남는다', async () => {
+  startFakeServer({ courses, favorites: [3] })
+  renderPage(<CourseList />)
+
+  await userEvent.click(await screen.findByRole('button', { name: '찜한 과목만 1' }))
+
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(within(screen.getByRole('article')).getByText('바닷가 철학')).toBeInTheDocument()
+  await waitFor(() => expect(window.location.search).toBe('?favorite=1'))
+})
+
+test('맞는 과목이 없으면 전체로 돌아갈 수 있다', async () => {
+  startFakeServer({ courses })
+  renderPage(<CourseList />)
+
+  await userEvent.type(await screen.findByRole('searchbox'), '없는과목')
+  expect(screen.getByText('맞는 과목이 없어요')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '전체 과목 보기' }))
+  expect(screen.getAllByRole('article')).toHaveLength(3)
+})
+
+test('과목을 못 받으면 알려주고, 다시 누르면 불러온다', async () => {
+  const server = startFakeServer({ courses, failing: ['GET /api/courses'] })
+  renderPage(<CourseList />)
+  expect(await screen.findByText('과목을 불러오지 못했어요')).toBeInTheDocument()
+
+  server.failing.clear()
+  await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+  expect(await screen.findAllByRole('article')).toHaveLength(3)
+})
