@@ -1,0 +1,62 @@
+# 깃허브가 빌려주는 컴퓨터에서 진짜 MySQL을 켜고 서버 테스트를 돌린다.
+name: 서버 테스트 (MySQL)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: seatalert
+          MYSQL_ROOT_PASSWORD: test # 테스트가 끝나면 통째로 사라지는 DB라서 비밀이 아니다
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      # 테스트 설정에 적힌 메모리 DB 대신 위의 MySQL을 쓰게 한다.
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/seatalert?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: test
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 26
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: 테스트
+        run: ./gradlew test --console=plain
+
+      - name: 정말 MySQL을 썼는지 확인
+        run: |
+          mysql -h 127.0.0.1 -uroot -ptest seatalert --table -e "
+            select version();
+            select version, description, success from flyway_schema_history;
+            select count(*) as courses from course;"
+          test "$(mysql -h 127.0.0.1 -uroot -ptest seatalert -N -e 'select count(*) from course')" -eq 40
+
+      - name: 실패하면 자세한 결과 남기기
+        if: failure()
+        run: cat build/test-results/test/*.xml | grep -A 15 -E '<failure|<error' | head -200
