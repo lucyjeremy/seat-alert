@@ -12,6 +12,7 @@
 - `server`: 서버 (Java 26, Spring Boot. 내 컴퓨터에서는 H2, 배포한 서버에서는 MySQL)
 - `deploy`: 서버를 가상 컴퓨터에 올리는 파일
 - `docs`: 속도를 잰 기록 같은 문서
+- `tools/semester`: 새 학기로 바꾸는 도구 (Python)
 
 ## 실행
 
@@ -38,7 +39,7 @@ cd server
 
 `/admin`은 관리자 화면입니다. `server/.env`의 `ADMIN_KEY`(20자 이상)로 로그인하면 여석을 마지막으로 확인한 시각, 실패한 횟수, 보낸 알림 수를 보고, 잘못된 알림이 나갈 때 모든 알림을 멈출 수 있습니다. 문의에 답변하고 공지를 쓰는 것도 여기서 합니다. 로그인은 2주 동안 유지되고, `ADMIN_KEY`를 바꾸면 모두 풀립니다.
 
-새 학기 수강신청 날짜는 `server/src/main/resources/db/migration`의 `V6__insert_2026_2_periods.sql`을 본떠 다음 번호의 파일을 새로 만들어 넣습니다.
+새 학기 과목과 수강신청 날짜는 `tools/semester`의 도구로 바꿉니다. 날짜만 넣을 때는 `server/src/main/resources/db/migration`의 `V6__insert_2026_2_periods.sql`을 본떠 다음 번호의 파일을 만들어도 됩니다.
 
 ## 테스트
 

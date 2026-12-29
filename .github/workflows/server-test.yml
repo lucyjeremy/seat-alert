@@ -72,6 +72,16 @@ jobs:
             select count(*) as courses from course;"
           test "$(mysql -h 127.0.0.1 -uroot -ptest seatalert -N -e 'select count(*) from course')" -eq 40
 
+      # 위에서 서버가 만들어 둔 표를 그대로 쓴다. 표의 모양이 바뀌어서 도구가 안 맞게 되면 여기서 알 수 있다.
+      - name: 학기 바꾸기 도구를 진짜 MySQL로 시험
+        working-directory: tools/semester
+        env:
+          SEMESTER_TEST_DB: mysql+pymysql://root:test@127.0.0.1:3306/seatalert?charset=utf8mb4
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r requirements.txt
+          .venv/bin/python -m unittest
+
       - name: 실패하면 자세한 결과 남기기
         if: failure()
         run: cat build/test-results/test/*.xml | grep -A 15 -E '<failure|<error' | head -200

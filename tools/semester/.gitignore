@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+# 학교의 실제 과목 자료가 올라가지 않게 한다. 가짜 예시만 올린다.
+*.csv
+*.xlsx
+!example/*.csv
