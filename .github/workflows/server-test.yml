@@ -12,6 +12,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # 댓글을 달 때 쓴다
     timeout-minutes: 15
 
     services:
@@ -47,7 +50,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: 테스트
-        run: ./gradlew test --console=plain
+        run: ./gradlew test jacocoTestReport --console=plain
+
+      - name: 테스트가 확인한 코드의 비율을 댓글로 달기
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          python3 .github/scripts/coverage.py server/build/reports/jacoco/test/jacocoTestReport.csv | tee coverage.md
+          bash .github/scripts/comment.sh coverage coverage.md
 
       - name: 정말 MySQL을 썼는지 확인
         run: |

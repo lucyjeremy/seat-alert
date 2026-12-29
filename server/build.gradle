@@ -1,5 +1,6 @@
 plugins {
 	id 'java'
+	id 'jacoco' // 테스트가 코드를 얼마나 확인하는지 잰다
 	id 'org.springframework.boot' version '4.2.1'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -46,6 +47,16 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+jacoco {
+	toolVersion = '0.8.16' // 자바 26을 읽을 수 있는 버전
+}
+
+tasks.named('jacocoTestReport') {
+	reports {
+		csv.required = true // 깃허브에서 PR 댓글을 만들 때 읽는다
+	}
 }
 
 tasks.named('bootRun') {

@@ -1,0 +1,24 @@
+#!/bin/bash
+# 커밋하기 직전에 저절로 돈다. 처음 한 번 이 명령으로 켠다: git config core.hooksPath .githooks
+# 급해서 건너뛰어야 하면: git commit --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+
+# 1. 비밀 파일이나 열쇠가 섞였는지 본다. 깃허브에 한 번 올라가면 지워도 남이 이미 봤을 수 있다.
+if echo "$staged" | grep -E '(^|/)\.env(\..*)?$' | grep -vE '\.env\.example$'; then
+	echo '위 파일에는 비밀 값이 들어 있어요. 커밋하지 않았어요.' >&2
+	exit 1
+fi
+# 값이 채워진 비밀 설정, 개인 열쇠 파일
+secret='^\+.*((ADMIN_KEY|DB_PASSWORD|VAPID_PRIVATE_KEY)=[^[:space:]$]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+if git diff --cached -U0 -- . ':!.githooks' | grep -E "$secret" | cut -c2- | cut -d= -f1; then
+	echo '비밀 열쇠처럼 보이는 글자가 있어요. 커밋하지 않았어요.' >&2
+	exit 1
+fi
+
+# 2. 화면을 고쳤으면 틀린 곳이 없는지 본다. 5초쯤 걸린다.
+if echo "$staged" | grep -qE '^web/.*\.(ts|tsx)$' && [ -d web/node_modules ]; then
+	(cd web && npm run --silent lint && npx tsc -b)
+fi

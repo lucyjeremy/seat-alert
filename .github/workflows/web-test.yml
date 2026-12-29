@@ -13,6 +13,9 @@ jobs:
   check:
     name: 타입 검사와 화면 테스트
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # 댓글을 달 때 쓴다
     timeout-minutes: 10
     defaults:
       run:
@@ -28,6 +31,23 @@ jobs:
       - run: npm run lint
       - run: npm run build # 타입 검사도 여기서 한다
       - run: npm test
+
+      # 합치기 전의 화면도 만들어서 크기를 비교한다. 실패해도 검사는 통과로 본다.
+      - name: 화면 파일 크기를 댓글로 달기
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth 1 origin "$BASE"
+          git worktree add ../before "$BASE"
+          (cd ../before/web && npm ci --silent && npx vite build --logLevel warn)
+          bash .github/scripts/bundle-size.sh ../before/web/dist web/dist | tee size.md
+          bash .github/scripts/comment.sh bundle-size size.md
 
   e2e:
     name: 전체 흐름 (서버와 화면)

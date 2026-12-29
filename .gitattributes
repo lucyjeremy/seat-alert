@@ -1,2 +1,4 @@
 # 리눅스에서 쓰는 파일이라, 윈도우에서 받아도 줄 끝을 리눅스 방식으로 둔다.
 deploy/* text eol=lf
+.githooks/* text eol=lf
+.github/scripts/* text eol=lf
