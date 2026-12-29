@@ -153,6 +153,26 @@ class InquiryTest {
 	}
 
 	@Test
+	void 브라우저가_줄바꿈을_두_글자로_바꿔_보내도_화면에서_센_글자_수로_본다() throws Exception {
+		String asTyped = "가\n".repeat(500).strip(); // 화면에서는 999자
+		send(myPhone, "OTHER", asTyped.replace("\n", "\r\n"), null).andExpect(status().isCreated());
+
+		assertThat(readMine(myPhone).get(0).get("content").asString()).isEqualTo(asTyped);
+	}
+
+	@Test
+	void 관리자는_답변하지_않은_문의를_오래된_것부터_먼저_본다() throws Exception {
+		for (String text : new String[] { "첫째", "둘째", "셋째" }) {
+			send(myPhone, "OTHER", text, null);
+		}
+		answer(readMine(myPhone).get(2).get("id").asLong(), "첫째에 답변"); // 내 목록은 새것부터라 맨 뒤가 첫째다
+
+		asAdmin(get("/api/admin/inquiries")).andExpect(jsonPath("$.inquiries[0].content").value("둘째"))
+				.andExpect(jsonPath("$.inquiries[1].content").value("셋째"))
+				.andExpect(jsonPath("$.inquiries[2].content").value("첫째"));
+	}
+
+	@Test
 	void 한_기기는_하루에_다섯_개까지만_보낼_수_있다() throws Exception {
 		for (int i = 0; i < InquiryService.MAX_PER_DEVICE; i++) {
 			send(myPhone, "OTHER", "문의 " + i, null).andExpect(status().isCreated());

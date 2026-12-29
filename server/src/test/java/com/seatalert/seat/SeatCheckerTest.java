@@ -1,6 +1,11 @@
 package com.seatalert.seat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -26,6 +31,7 @@ import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
 import com.seatalert.favorite.FavoriteRepository;
 import com.seatalert.favorite.FavoriteService;
+import com.seatalert.push.AlertResult;
 import com.seatalert.push.SeatAlerter;
 import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStat;
@@ -82,6 +88,10 @@ class SeatCheckerTest {
 		String phone = UUID.randomUUID().toString();
 		favoriteService.add(phone, full.getId());
 		favoriteService.add(phone, open.getId());
+
+		// 전에 한 번 확인한 적이 있는 과목으로 만든다. 처음 확인하는 것은 따로 시험한다.
+		full.updateSeats(0, Instant.now());
+		open.updateSeats(open.getSeatsLeft(), Instant.now());
 	}
 
 	@AfterEach
@@ -99,6 +109,53 @@ class SeatCheckerTest {
 		assertThat(full.getSeatsLeft()).isEqualTo(3);
 		assertThat(seatHistoryRepository.countByCourseId(full.getId())).isEqualTo(1);
 		assertThat(seatHistoryRepository.countByCourseId(open.getId())).isEqualTo(1);
+	}
+
+	@Test
+	void 처음_확인한_과목은_원래_있던_자리를_새_자리로_착각하지_않는다() {
+		favoriteService.add(UUID.randomUUID().toString(), notFavorite.getId());
+		fakeSeatSource.changeSeats(notFavorite.getId(), 15);
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+		assertThat(notFavorite.getSeatsLeft()).isEqualTo(15);
+		assertThat(seatHistoryRepository.countByCourseId(notFavorite.getId())).isZero();
+
+		// 한 번 확인한 뒤부터는 꽉 찼다가 나는 자리를 찾는다.
+		fakeSeatSource.changeSeats(notFavorite.getId(), 0);
+		seatChecker.check();
+		fakeSeatSource.changeSeats(notFavorite.getId(), 1);
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
+	void DB가_막혀서_못_알린_자리는_다음_확인_때_다시_알린다() {
+		SeatAlerter blocked = mock(SeatAlerter.class);
+		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(new AlertResult(1, 0));
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository);
+
+		fakeSeatSource.changeSeats(full.getId(), 3);
+		assertThat(checker.check().sentAlerts()).isZero();
+
+		fakeSeatSource.changeSeats(full.getId(), 2); // 그사이 한 자리가 찼다
+		assertThat(checker.check().sentAlerts()).isEqualTo(1);
+		verify(blocked).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 2));
+
+		checker.check(); // 알린 다음에는 또 알리지 않는다
+		verify(blocked).alert(List.of());
+	}
+
+	@Test
+	void 다시_알리기_전에_자리가_다_차면_알리지_않는다() {
+		SeatAlerter blocked = mock(SeatAlerter.class);
+		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(AlertResult.NONE);
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository);
+
+		fakeSeatSource.changeSeats(full.getId(), 3);
+		checker.check();
+		fakeSeatSource.changeSeats(full.getId(), 0);
+		checker.check();
+
+		verify(blocked).alert(List.of());
 	}
 
 	@Test

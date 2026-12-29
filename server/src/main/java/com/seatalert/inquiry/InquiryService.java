@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +19,13 @@ import com.seatalert.inquiry.InquiryPhotos.Photo;
 @Service
 class InquiryService {
 
+	private static final Logger log = LoggerFactory.getLogger(InquiryService.class);
+
 	static final int MAX_LENGTH = 1000;
 	// 장난으로 DB를 가득 채우지 못하게 하루에 받는 수를 정해둔다.
 	static final int MAX_PER_DEVICE = 5;
 	static final int MAX_PER_DAY = 200;
+	static final int MAX_PHOTOS_PER_DAY = 60;
 
 	private static final Duration DAY = Duration.ofDays(1);
 
@@ -43,9 +48,15 @@ class InquiryService {
 
 		Instant now = Instant.now();
 		Long deviceId = deviceRepository.getOrCreateId(token);
-		if (inquiryRepository.countByDeviceIdAndCreatedAtAfter(deviceId, now.minus(DAY)) >= MAX_PER_DEVICE
-				|| inquiryRepository.countByCreatedAtAfter(now.minus(DAY)) >= MAX_PER_DAY) {
-			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘은 문의를 더 받을 수 없어요");
+		Instant yesterday = now.minus(DAY);
+		if (inquiryRepository.countByDeviceIdAndCreatedAtAfter(deviceId, yesterday) >= MAX_PER_DEVICE) {
+			throw tooMany();
+		}
+		// 한 사람이 기기를 바꿔 가며 가득 채운 것일 수 있다. 진짜 문의까지 막히니 바로 알 수 있게 오류로 남긴다.
+		if (inquiryRepository.countByCreatedAtAfter(yesterday) >= MAX_PER_DAY
+				|| checkedPhoto != null && inquiryRepository.countPhotosAfter(yesterday) >= MAX_PHOTOS_PER_DAY) {
+			log.error("하루에 받는 문의가 가득 차서 새 문의를 막고 있어요");
+			throw tooMany();
 		}
 
 		Inquiry inquiry = inquiryRepository.saveAndFlush(new Inquiry(deviceId, kind, text, shorten(browser), now));
@@ -80,8 +91,13 @@ class InquiryService {
 		return inquiry;
 	}
 
+	private static ResponseStatusException tooMany() {
+		return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘은 문의를 더 받을 수 없어요");
+	}
+
 	private static String requireText(String text) {
-		String stripped = text == null ? "" : text.strip();
+		// 브라우저는 줄바꿈 하나를 두 글자(CR, LF)로 바꿔서 보낸다. 화면에서 센 글자 수와 같아지게 되돌린다.
+		String stripped = text == null ? "" : text.replace("\r\n", "\n").strip();
 		if (stripped.isEmpty() || stripped.length() > MAX_LENGTH) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용은 1자에서 " + MAX_LENGTH + "자까지 쓸 수 있어요");
 		}

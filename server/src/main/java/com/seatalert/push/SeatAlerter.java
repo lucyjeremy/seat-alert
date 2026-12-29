@@ -28,6 +28,9 @@ public class SeatAlerter {
 	private static final Logger log = LoggerFactory.getLogger(SeatAlerter.class);
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
+	private record Outgoing(PushSubscription subscription, PushMessage message) {
+	}
+
 	private record Delivery(PushSubscription subscription, Future<Result> result) {
 	}
 
@@ -49,6 +52,7 @@ public class SeatAlerter {
 	}
 
 	// openings에는 0에서 늘어난 과목만 들어온다.
+	// DB를 못 읽으면 하나도 보내지 않고 예외를 던진다. 부른 쪽이 통째로 다시 부탁해도 두 번 가는 사람이 없다.
 	public AlertResult alert(List<SeatChange> openings) {
 		if (openings.isEmpty()) {
 			return AlertResult.NONE;
@@ -60,25 +64,27 @@ public class SeatAlerter {
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
 		List<RegistrationPeriod> periods = periodRepository.findByEndsAtAfterOrderByStartsAt(now);
-		List<Delivery> deliveries = new ArrayList<>();
+		List<Outgoing> outgoings = new ArrayList<>();
 		int notTheirDay = 0;
+		for (SeatChange opening : openings) {
+			for (Recipient recipient : subscriptionRepository.findRecipients(opening.courseId())) {
+				Optional<RegistrationPeriod> period = periods.stream()
+						.filter(p -> p.sendsAlertTo(recipient.grade(), now))
+						.findFirst();
+				if (period.isEmpty()) {
+					notTheirDay++;
+					continue;
+				}
+				outgoings.add(new Outgoing(recipient.subscription(), createMessage(opening, period.get(), now)));
+			}
+		}
 
 		// 한 기기가 느려도 다른 기기가 기다리지 않게 동시에 보낸다. 괄호를 벗어날 때 모두 끝나기를 기다린다.
+		List<Delivery> deliveries = new ArrayList<>();
 		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-			for (SeatChange opening : openings) {
-				for (Recipient recipient : subscriptionRepository.findRecipients(opening.courseId())) {
-					Optional<RegistrationPeriod> period = periods.stream()
-							.filter(p -> p.sendsAlertTo(recipient.grade(), now))
-							.findFirst();
-					if (period.isEmpty()) {
-						notTheirDay++;
-						continue;
-					}
-					PushSubscription subscription = recipient.subscription();
-					PushMessage message = createMessage(opening, period.get(), now);
-					deliveries.add(new Delivery(subscription,
-							executor.submit(() -> pushSender.send(subscription, message))));
-				}
+			for (Outgoing outgoing : outgoings) {
+				deliveries.add(new Delivery(outgoing.subscription(),
+						executor.submit(() -> pushSender.send(outgoing.subscription(), outgoing.message()))));
 			}
 		}
 

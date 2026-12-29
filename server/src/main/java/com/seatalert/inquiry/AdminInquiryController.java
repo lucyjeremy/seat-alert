@@ -73,7 +73,7 @@ public class AdminInquiryController {
 
 	@GetMapping
 	public InquiryList list(HttpServletRequest request, HttpServletResponse response) {
-		List<Inquiry> inquiries = inquiryRepository.findAllByOrderByIdDesc(MAX);
+		List<Inquiry> inquiries = inquiryRepository.findWaitingFirst(MAX);
 		Set<Long> withPhoto = inquiryPhotos.findIdsWithPhoto(inquiries.stream().map(Inquiry::getId).toList());
 		Map<Long, DeviceState> states = deviceStates
 				.find(inquiries.stream().map(Inquiry::getDeviceId).distinct().toList())

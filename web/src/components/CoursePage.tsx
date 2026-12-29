@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { fetchFavoriteCount } from '../api/favorites'
 import { findOpenCourses } from '../lib/findOpenCourses'
 import { REGISTRATION_PAGE_URL } from '../lib/registrationPage'
@@ -12,6 +13,8 @@ import { SeatHistory } from './SeatHistory'
 import { BackLink } from './ui/BackLink'
 import { buttonStyle } from './ui/buttonStyle'
 
+const RECHECK_MS = 6_000
+
 function goToFavorites() {
   window.location.assign('/?favorite=1')
 }
@@ -24,6 +27,12 @@ export function CoursePage({ courseId }: { courseId: number }) {
     queryFn: () => fetchFavoriteCount(courseId),
   })
   const course = courses?.find((other) => other.id === courseId)
+
+  // 알림을 받자마자 열면 Vercel이 갖고 있던 5초 전 여석이 나올 수 있다. 조금 뒤에 한 번 더 확인한다.
+  useEffect(() => {
+    const timer = setTimeout(refetch, RECHECK_MS)
+    return () => clearTimeout(timer)
+  }, [refetch])
 
   return (
     <div className="mx-auto max-w-md px-5 py-8">

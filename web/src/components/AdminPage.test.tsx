@@ -188,3 +188,34 @@ test('문의에 답변하면 기다리는 수가 줄고 알림을 보냈다고 �
   expect(screen.queryByText(/답변 기다림/)).not.toBeInTheDocument()
   expect(server.inquiries[0].answer).toBe('확인했어요')
 })
+
+test('쓰는 도중에 로그인이 풀려도, 다시 로그인하면 쓰던 답변이 남아 있다', async () => {
+  const server = startAdminServer({ cookie: true })
+  server.inquiries = [
+    {
+      id: 7,
+      kind: 'OTHER',
+      content: '질문',
+      hasPhoto: false,
+      createdAt: '2026-12-30T01:00:00Z',
+      answer: null,
+      answeredAt: null,
+      browser: null,
+      alertsOn: false,
+      grade: null,
+      favorites: 0,
+    },
+  ]
+  renderPage(<AdminPage />)
+  await userEvent.type(await screen.findByLabelText('답변'), '길게 쓰던 답변')
+
+  server.expireToken()
+  server.cookie = false
+  await userEvent.click(screen.getByRole('button', { name: '모든 알림 멈추기' }))
+  await userEvent.type(await screen.findByLabelText('관리자 열쇠'), KEY)
+  await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+  await waitFor(() => expect(screen.queryByLabelText('관리자 열쇠')).not.toBeInTheDocument())
+  expect(screen.getByLabelText('답변')).toHaveValue('길게 쓰던 답변')
+  expect(screen.getByLabelText('답변')).toBeVisible()
+})

@@ -38,6 +38,7 @@ class TwoServersTest {
 	@BeforeEach
 	void setUp() {
 		courseId = jdbcTemplate.queryForObject("select min(id) from course where seats_left = 0", Long.class);
+		jdbcTemplate.update("update course set seats_checked_at = current_timestamp where id = ?", courseId);
 	}
 
 	@AfterEach

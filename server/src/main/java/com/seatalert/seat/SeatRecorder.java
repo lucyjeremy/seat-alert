@@ -33,11 +33,14 @@ class SeatRecorder {
 		List<SeatChange> changes = new ArrayList<>();
 
 		for (Course course : courseRepository.findAllForUpdate(newSeats.keySet())) {
+			boolean isFirstCheck = course.getSeatsCheckedAt() == null;
 			int before = course.getSeatsLeft();
 			int after = newSeats.get(course.getId());
 			course.updateSeats(after, now);
 
-			if (before != after) {
+			// 처음 읽은 과목은 비교할 앞의 숫자가 없다. 목록에 적혀 있던 숫자와 비교하면,
+			// 원래 있던 자리를 방금 난 자리로 착각해서 가짜 알림이 나간다.
+			if (!isFirstCheck && before != after) {
 				seatHistoryRepository.save(new SeatHistory(course.getId(), before, after, now));
 				changes.add(new SeatChange(course.getId(), course.getName(), course.getSection(), before, after));
 			}

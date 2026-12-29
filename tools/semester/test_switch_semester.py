@@ -1,8 +1,11 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from sqlalchemy import (Boolean, Column, DateTime, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint,
                         create_engine, event, insert, select, text)
@@ -121,6 +124,18 @@ class SwitchTest(unittest.TestCase):
 
         self.assertEqual(self.rows("course", "code", "section"), [("OLD1", "001"), ("OLD1", "002")])
         self.assertEqual(self.rows("course_archive", "id"), [])
+
+
+class CommandTest(unittest.TestCase):
+
+    def test_지금_학기를_보관하겠다고_하면_시작하지_않는다(self):
+        # 지금 학기를 보관하면 지금 찜한 것이 모두 지워진다. 비밀번호를 묻기도 전에 멈춰야 한다.
+        arguments = ["switch_semester.py", "--semester", "2099-1", "--old-semester", "2099-1",
+                     "--courses", str(EXAMPLE / "courses.csv"), "--user", "x"]
+        with mock.patch("sys.argv", arguments), mock.patch("getpass.getpass", side_effect=AssertionError), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(tool.main(), 1)
+        self.assertIn("같아요", error.getvalue())
 
 
 class ReadTest(unittest.TestCase):

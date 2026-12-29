@@ -88,6 +88,7 @@ export function InquiryForm() {
         required
         rows={5}
         maxLength={MAX_LENGTH}
+        readOnly={send.isPending} // 보내는 동안 이어 쓴 글은 같이 지워지니 잠깐 막는다
         value={content}
         onChange={(event) => setContent(event.target.value)}
         placeholder={HINT[kind]}

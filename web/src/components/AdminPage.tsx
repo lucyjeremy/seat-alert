@@ -12,8 +12,10 @@ import { Notice } from './Notice'
 export function AdminPage() {
   const queryClient = useQueryClient()
   const alerts = useQuery({ queryKey: ['admin', 'alerts'], queryFn: fetchAlertSwitch, ...ADMIN_QUERY })
-  const reload = () => queryClient.resetQueries({ queryKey: ['admin'] })
-  const leave = useMutation({ mutationFn: logout, onSuccess: reload })
+  const leave = useMutation({
+    mutationFn: logout,
+    onSuccess: () => queryClient.resetQueries({ queryKey: ['admin'] }), // 받아둔 것까지 모두 비운다
+  })
 
   const needsLogin = alerts.error instanceof LoginRequiredError
 
@@ -38,17 +40,18 @@ export function AdminPage() {
         </p>
       )}
 
-      {needsLogin ? (
-        <AdminLogin onLogin={reload} />
-      ) : alerts.data ? (
-        <>
+      {needsLogin && <AdminLogin onLogin={() => queryClient.refetchQueries({ queryKey: ['admin'] })} />}
+
+      {alerts.data ? (
+        // 쓰는 도중에 로그인이 끝나도 쓰던 공지와 답변이 사라지지 않게, 지우지 않고 가려만 둔다.
+        <div hidden={needsLogin}>
           <AdminStatusSection>
             <AlertSwitchCard state={alerts.data} />
           </AdminStatusSection>
           <AdminInquiries />
           <AdminNotices />
-        </>
-      ) : alerts.isError ? (
+        </div>
+      ) : needsLogin ? null : alerts.isError ? (
         <Notice
           title="서버에 연결하지 못했어요"
           description="인터넷이 되는지 보고 다시 불러와 주세요."

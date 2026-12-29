@@ -110,7 +110,8 @@ def switch(connection, old_semester, courses, periods, reset_grade):
     course, history, favorite, period, device, course_archive, history_archive = (metadata.tables[t] for t in TABLES)
 
     if connection.scalar(select(func.count()).where(course_archive.c.semester == old_semester)):
-        raise InputError(f"{old_semester} 학기는 이미 보관했어요. --old-semester를 확인해주세요.")
+        raise InputError(f"{old_semester} 학기는 이미 보관했어요. 새 학기로 이미 바꾼 것 같아요.\n"
+                         "수강신청 날짜만 넣으려면 이 도구를 쓰지 말고 README.md의 '날짜만 넣기'를 보세요.")
 
     # 1. 지난 학기 과목을 옮긴다. 찜은 누가 했는지 빼고 수만 남긴다.
     copied = ["code", "section", "name", "category", "professor", "schedule", "credits", "capacity"]
@@ -214,6 +215,9 @@ def main():
     args = parser.parse_args()
 
     try:
+        # 지금 학기를 보관하겠다고 적으면 지금 찜한 것이 모두 지워진다.
+        if args.semester == args.old_semester:
+            raise InputError("--semester와 --old-semester가 같아요. 보관할 지난 학기와 새 학기를 다르게 적어주세요.")
         courses, warnings = read_courses(args.courses)
         periods = read_periods(args.periods, args.semester) if args.periods else []
         print(f"읽은 과목 {len(courses):,}개, 수강신청 기간 {len(periods)}개")

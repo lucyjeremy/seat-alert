@@ -2,6 +2,7 @@ package com.seatalert.seat;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,9 @@ public class SeatChecker {
 	// 과목 id별로 이어서 실패한 횟수
 	private final Map<Long, Integer> failures = new ConcurrentHashMap<>();
 
+	// 자리는 났는데 DB가 막혀서 아직 못 알린 것. 다음 확인 때 다시 알린다.
+	private List<SeatChange> notAlerted = List.of();
+
 	// 확인이 마지막으로 끝까지 돈 시각. 서버를 켠 때부터 센다.
 	private volatile Instant lastRunAt = Instant.now();
 
@@ -61,7 +65,7 @@ public class SeatChecker {
 		for (SeatChange opening : openings) {
 			log.info("자리가 났어요: {} {}분반, 0 -> {}", opening.courseName(), opening.section(), opening.after());
 		}
-		AlertResult alerts = seatAlerter.alert(openings);
+		AlertResult alerts = alert(openings, seats);
 
 		// 찜한 과목이 없으면 읽은 것도 없으니 세지 않는다.
 		if (!courses.isEmpty()) {
@@ -71,6 +75,28 @@ public class SeatChecker {
 		}
 		lastRunAt = Instant.now();
 		return new CheckResult(openings, alerts.sent());
+	}
+
+	private AlertResult alert(List<SeatChange> openings, Map<Long, Integer> seats) {
+		List<SeatChange> toAlert = new ArrayList<>(openings);
+		// 지난번에 못 알린 자리는 아직 남아 있을 때만, 지금 숫자로 알린다.
+		for (SeatChange missed : notAlerted) {
+			int left = seats.getOrDefault(missed.courseId(), 0);
+			boolean isAlreadyIn = openings.stream().anyMatch(opening -> opening.courseId().equals(missed.courseId()));
+			if (left > 0 && !isAlreadyIn) {
+				toAlert.add(new SeatChange(missed.courseId(), missed.courseName(), missed.section(), 0, left));
+			}
+		}
+		try {
+			AlertResult result = seatAlerter.alert(toAlert);
+			notAlerted = List.of();
+			return result;
+		}
+		catch (RuntimeException e) {
+			notAlerted = toAlert;
+			log.error("자리 난 과목 {}개를 알리지 못했어요. 다음 확인 때 다시 알려요", toAlert.size(), e);
+			return AlertResult.NONE;
+		}
 	}
 
 	// 이번 차례는 다른 서버가 맡았다. 이 서버도 제때 돌고 있다는 것만 남긴다.
