@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { AdminDay, AdminStatus } from '../api/admin'
+import type { AdminDay, AdminInquiry, AdminStatus } from '../api/admin'
 import { renderPage } from '../test/fakeServer'
 import { AdminPage } from './AdminPage'
 
@@ -24,6 +24,7 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
     failing: new Set(failing),
     token: `token-${serverCount}-1`, // 지금 통하는 출입증
     stopped: false,
+    inquiries: [] as AdminInquiry[],
     requests: [] as string[],
     expireToken: () => {
       server.token = `${server.token}+`
@@ -51,6 +52,14 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
     const { Authorization } = (init?.headers ?? {}) as Record<string, string>
     if (Authorization !== `Bearer ${server.token}`) return new Response(null, { status: 401 })
     if (request === 'GET /status') return Response.json(status)
+    if (request === 'GET /inquiries') {
+      const waiting = server.inquiries.filter((inquiry) => !inquiry.answer).length
+      return Response.json({ waiting, alertsMe: false, inquiries: server.inquiries })
+    }
+    if (request === 'PUT /inquiries/7/answer') {
+      server.inquiries = server.inquiries.map((inquiry) => ({ ...inquiry, answer: JSON.parse(String(init?.body)).answer }))
+      return Response.json({ notified: true })
+    }
     if (request === 'PUT /alerts') server.stopped = JSON.parse(String(init?.body)).stopped
     return Response.json({ stopped: server.stopped, changedAt: '2026-12-30T01:00:00Z' })
   })
@@ -147,4 +156,34 @@ test('로그아웃하면 로그인 화면으로 돌아간다', async () => {
 
   expect(await screen.findByLabelText('관리자 열쇠')).toBeInTheDocument()
   expect(server.cookie).toBe(false)
+})
+
+test('문의에 답변하면 기다리는 수가 줄고 알림을 보냈다고 알려준다', async () => {
+  const server = startAdminServer({ cookie: true })
+  server.inquiries = [
+    {
+      id: 7,
+      kind: 'NO_ALERT',
+      content: '알림이 안 왔어요. 철학 001분반이에요.',
+      hasPhoto: false,
+      createdAt: '2026-12-30T01:00:00Z',
+      answer: null,
+      answeredAt: null,
+      browser: '시험 브라우저',
+      alertsOn: true,
+      grade: 3,
+      favorites: 4,
+    },
+  ]
+  renderPage(<AdminPage />)
+
+  expect(await screen.findByText('답변 기다림 1')).toBeInTheDocument()
+  expect(screen.getByText(/알림 켜짐, 3학년, 찜 4개/)).toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('답변'), '확인했어요')
+  await userEvent.click(screen.getByRole('button', { name: '답변 보내기' }))
+
+  expect(await screen.findByText('답변했고 알림도 보냈어요.')).toBeInTheDocument()
+  expect(screen.queryByText(/답변 기다림/)).not.toBeInTheDocument()
+  expect(server.inquiries[0].answer).toBe('확인했어요')
 })

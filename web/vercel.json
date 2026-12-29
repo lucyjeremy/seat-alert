@@ -7,6 +7,8 @@
     },
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/free-time", "destination": "/index.html" },
+    { "source": "/inquiries", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
     { "source": "/courses/:id(\\d+)", "destination": "/index.html" }
   ]
 }

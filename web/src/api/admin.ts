@@ -1,3 +1,5 @@
+import type { MyInquiry } from './inquiries'
+
 export type AlertSwitch = {
   stopped: boolean // true면 아무에게도 알림을 보내지 않는다
   changedAt: string // 멈추거나 켠 시각
@@ -92,4 +94,34 @@ export async function changeAlertSwitch(stopped: boolean): Promise<AlertSwitch> 
 
 export async function fetchAdminStatus(): Promise<AdminStatus> {
   return (await request('/status')).json()
+}
+
+export type AdminInquiry = MyInquiry & {
+  browser: string | null
+  alertsOn: boolean // 문의한 기기가 지금 알림을 켜뒀는지
+  grade: number | null
+  favorites: number // 찜한 과목 수
+}
+
+export type AdminInquiryList = {
+  waiting: number // 아직 답변하지 않은 문의 수
+  alertsMe: boolean // 새 문의가 오면 이 기기로 알림이 오는지
+  inquiries: AdminInquiry[]
+}
+
+export async function fetchInquiries(): Promise<AdminInquiryList> {
+  return (await request('/inquiries')).json()
+}
+
+export async function fetchInquiryPhoto(id: number): Promise<Blob> {
+  return (await request(`/inquiries/${id}/photo`)).blob()
+}
+
+// 학생에게 알림이 갔으면 notified가 true다.
+export async function answerInquiry(id: number, answer: string): Promise<{ notified: boolean }> {
+  return (await request(`/inquiries/${id}/answer`, { method: 'PUT', body: JSON.stringify({ answer }) })).json()
+}
+
+export async function setAlertsMe(on: boolean): Promise<void> {
+  await request('/inquiries/alerts-me', { method: on ? 'PUT' : 'DELETE' })
 }

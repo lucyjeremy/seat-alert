@@ -21,6 +21,8 @@ interface PushSubscriptionRepository extends JpaRepository<PushSubscription, Lon
 	@Query("select s from PushSubscription s join Device d on d.id = s.deviceId where d.token = :token")
 	Optional<PushSubscription> findByDeviceToken(String token);
 
+	Optional<PushSubscription> findByDeviceId(Long deviceId);
+
 	// 기기에 주소가 없으면 넣고, 있으면 새 주소로 바꾼다.
 	@Modifying
 	@Query(value = """

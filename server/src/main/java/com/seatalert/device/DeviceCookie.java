@@ -1,6 +1,7 @@
 package com.seatalert.device;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
@@ -20,25 +21,39 @@ public class DeviceCookie {
 
 	// 쿠키가 없거나 이상하면 새 번호를 만들어서 브라우저에 보관시킨다.
 	public String readOrCreate(HttpServletRequest request, HttpServletResponse response) {
-		Cookie cookie = WebUtils.getCookie(request, NAME);
-		if (cookie != null) {
-			try {
-				return UUID.fromString(cookie.getValue()).toString();
-			}
-			catch (IllegalArgumentException e) {
-				// 번호 모양이 아니면 아래에서 새로 만든다.
-			}
-		}
+		return read(request).orElseGet(() -> {
+			String token = UUID.randomUUID().toString();
+			write(token, Duration.ofDays(365), request, response);
+			return token;
+		});
+	}
 
-		String token = UUID.randomUUID().toString();
+	Optional<String> read(HttpServletRequest request) {
+		Cookie cookie = WebUtils.getCookie(request, NAME);
+		if (cookie == null) {
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(UUID.fromString(cookie.getValue()).toString());
+		}
+		catch (IllegalArgumentException e) {
+			return Optional.empty(); // 번호 모양이 아니면 없는 것으로 본다
+		}
+	}
+
+	void remove(HttpServletRequest request, HttpServletResponse response) {
+		write("", Duration.ZERO, request, response);
+	}
+
+	private static void write(String token, Duration maxAge, HttpServletRequest request,
+			HttpServletResponse response) {
 		ResponseCookie newCookie = ResponseCookie.from(NAME, token)
 				.path("/api")
-				.maxAge(Duration.ofDays(365))
+				.maxAge(maxAge)
 				.httpOnly(true) // 화면 코드에서는 읽지 못하게
 				.secure(request.isSecure()) // https로 들어왔으면 https로만 보내게
 				.sameSite("Lax") // 다른 사이트가 몰래 찜을 바꾸지 못하게
 				.build();
 		response.addHeader(HttpHeaders.SET_COOKIE, newCookie.toString());
-		return token;
 	}
 }

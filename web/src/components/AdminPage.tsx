@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAlertSwitch, LoginRequiredError, logout } from '../api/admin'
 import { ADMIN_QUERY } from '../lib/adminQuery'
+import { AdminInquiries } from './AdminInquiries'
 import { AdminLogin } from './AdminLogin'
 import { AdminStatusSection } from './AdminStatusSection'
 import { AlertSwitchCard } from './AlertSwitchCard'
@@ -39,9 +40,12 @@ export function AdminPage() {
       {needsLogin ? (
         <AdminLogin onLogin={reload} />
       ) : alerts.data ? (
-        <AdminStatusSection>
-          <AlertSwitchCard state={alerts.data} />
-        </AdminStatusSection>
+        <>
+          <AdminStatusSection>
+            <AlertSwitchCard state={alerts.data} />
+          </AdminStatusSection>
+          <AdminInquiries />
+        </>
       ) : alerts.isError ? (
         <Notice
           title="서버에 연결하지 못했어요"

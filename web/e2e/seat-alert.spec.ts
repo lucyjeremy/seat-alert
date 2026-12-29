@@ -177,3 +177,38 @@ test('화면에 오류가 나면 안내를 보여주고, 누구인지 알 수 �
   expect(reports[0]).not.toContain('비밀검색어')
   expect(reports[0]).not.toContain(encodeURIComponent('비밀검색어'))
 })
+
+test('사진을 붙여 문의하면 관리자가 보고 답변하고, 내 정보를 지우면 모두 사라진다', async ({ page, browser }) => {
+  await page.goto('/inquiries')
+  await page.getByLabel('내용').fill('알림이 안 왔어요')
+  await page.getByLabel('사진 붙이기').setInputFiles('public/icon-512.png')
+  await page.getByRole('button', { name: '보내기' }).click()
+  await expect(page.getByText('답변을 기다리고 있어요')).toBeVisible()
+
+  // 화면이 다시 그려서 보내기 때문에 PNG를 골라도 JPEG로 저장된다.
+  const photo = page.getByAltText('문의에 붙인 사진')
+  const saved = await page.request.get((await photo.getAttribute('src'))!)
+  expect(saved.headers()['content-type']).toBe('image/jpeg')
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(512)
+
+  const admin = await (await browser.newContext()).newPage()
+  await admin.goto('/admin')
+  await admin.getByLabel('관리자 열쇠').fill('e2e-admin-key-for-tests')
+  await admin.getByRole('button', { name: '로그인' }).click()
+  await admin.getByRole('button', { name: '사진 보기' }).click()
+  await expect(admin.getByAltText('문의에 붙인 사진')).toBeVisible()
+  await admin.getByLabel('답변', { exact: true }).fill('확인했어요. 고칠게요.')
+  await admin.getByRole('button', { name: '답변 보내기' }).click()
+  await expect(admin.getByText(/^답변했어요/)).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('확인했어요. 고칠게요.')).toBeVisible()
+
+  await page.getByRole('link', { name: '개인정보 안내' }).click()
+  await page.getByRole('button', { name: '내 정보 모두 지우기' }).click()
+  await page.getByRole('button', { name: '지우기', exact: true }).click()
+  await expect(page.getByText('모두 지웠어요.')).toBeVisible()
+  await page.goto('/inquiries')
+  await expect(page.getByLabel('내용')).toBeVisible()
+  await expect(page.getByText('확인했어요. 고칠게요.')).toBeHidden()
+})
