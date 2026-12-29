@@ -23,6 +23,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'net.datafaker:datafaker:3.0.0'
+	implementation 'io.sentry:sentry-spring-boot-4-starter:8.69.1' // 오류 모으기
+	implementation 'io.sentry:sentry-logback:8.69.1' // log.error로 남긴 것도 오류로 모은다
 	implementation('nl.martijndwars:web-push:5.1.2') {
 		// 아래에서 새 버전을 넣는 것과, 우리가 안 쓰는 것은 뺀다.
 		exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'

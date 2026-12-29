@@ -97,6 +97,9 @@ public class SeatAlerter {
 			}
 		}
 		log.info("알림: 보냄 {}, 없어진 주소 {}, 실패 {}, 신청할 수 없는 날이라 안 보냄 {}", sent, gone, failed, notTheirDay);
+		if (failed > 0) {
+			log.error("알림 {}개를 보내지 못했어요", failed);
+		}
 		return new AlertResult(sent, failed);
 	}
 

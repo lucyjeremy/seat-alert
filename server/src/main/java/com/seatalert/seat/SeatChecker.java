@@ -111,13 +111,18 @@ public class SeatChecker {
 	private void countFailures(List<Course> courses, Map<Long, Integer> seats) {
 		Set<Long> checkedIds = courses.stream().map(Course::getId).collect(Collectors.toSet());
 		failures.keySet().retainAll(checkedIds); // 이제 아무도 찜하지 않은 과목은 잊는다
+		int newlyUnknown = 0;
 		for (Long id : checkedIds) {
 			if (seats.containsKey(id)) {
 				failures.remove(id);
 			}
-			else {
-				failures.merge(id, 1, Integer::sum);
+			else if (failures.merge(id, 1, Integer::sum) == FAILURES_BEFORE_UNKNOWN) {
+				newlyUnknown++;
 			}
+		}
+		// '지금 확인 안 됨'이 막 뜬 때만 한 번 남긴다. 계속 못 읽는 동안 1분마다 남기지 않는다.
+		if (newlyUnknown > 0) {
+			log.error("여석을 {}번 이어서 못 읽은 과목이 {}개 생겼어요", FAILURES_BEFORE_UNKNOWN, newlyUnknown);
 		}
 	}
 }
