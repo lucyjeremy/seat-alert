@@ -26,14 +26,14 @@ export function AdminPage() {
             type="button"
             disabled={leave.isPending}
             onClick={() => leave.mutate()}
-            className="h-11 cursor-pointer text-sm text-[#6e6e73] underline-offset-4 hover:underline disabled:cursor-default"
+            className="h-11 cursor-pointer text-sm text-sub underline-offset-4 hover:underline disabled:cursor-default"
           >
             로그아웃
           </button>
         )}
       </div>
       {leave.error && (
-        <p role="alert" className="mt-3 text-sm text-[#b64400]">
+        <p role="alert" className="mt-3 text-sm text-warn">
           로그아웃하지 못했어요. 다시 눌러주세요.
         </p>
       )}

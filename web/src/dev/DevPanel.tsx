@@ -6,7 +6,7 @@ import { changeDevClock, fetchDevClock } from './devClock'
 import { changeDevSeats, checkDevSeats, fetchDevSeats, setDevFailing } from './devSeats'
 
 const BUTTON =
-  'h-11 cursor-pointer rounded-xl px-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] disabled:cursor-default disabled:opacity-40'
+  'h-11 cursor-pointer rounded-xl px-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-default disabled:opacity-40'
 
 // 가짜 여석을 바꿔 보는 개발용 도구. 배포한 화면에는 들어가지 않는다.
 export function DevPanel() {
@@ -42,10 +42,10 @@ export function DevPanel() {
     })
 
   return (
-    <details className="mt-6 rounded-2xl border border-dashed border-[#86868b] px-5 text-sm">
+    <details className="mt-6 rounded-2xl border border-dashed border-faint px-5 text-sm">
       <summary className="cursor-pointer py-4 font-medium">개발용: 가짜 여석 바꾸기</summary>
       <div className="pb-5">
-        <p className="text-[#6e6e73]">
+        <p className="text-sub">
           학교 쪽 여석이 바뀐 것처럼 흉내 내요. 바꾼 숫자는 2분 안에 카드에 나와요. 지금 확인하기를 누르면 바로 나와요.
         </p>
 
@@ -61,7 +61,7 @@ export function DevPanel() {
                   return now ? '서버 시계를 바꿨어요.' : '진짜 시각으로 돌렸어요.'
                 })
               }}
-              className="h-11 min-w-0 rounded-xl bg-white px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+              className="h-11 min-w-0 rounded-xl bg-white px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ink"
             >
               <option value="">진짜 시각</option>
               {clock.choices.map((choice) => (
@@ -76,7 +76,7 @@ export function DevPanel() {
         {!dev && <p className="mt-4">서버에서 가짜 여석을 받지 못했어요.</p>}
         {dev && favorites.length === 0 && <p className="mt-4">먼저 과목을 찜해주세요. 찜한 과목만 확인해요.</p>}
         {dev && favorites.length > 0 && (
-          <ul className="mt-3 divide-y divide-[#e8e8ed]">
+          <ul className="mt-3 divide-y divide-line">
             {favorites.map((course) => {
               const seats = dev.seats[course.id] ?? course.seatsLeft
               const change = (next: number) =>
@@ -117,7 +117,7 @@ export function DevPanel() {
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={checkNow} className={`${BUTTON} bg-[#1d1d1f] text-white`}>
+          <button type="button" onClick={checkNow} className={`${BUTTON} bg-ink text-white`}>
             지금 확인하기
           </button>
           <button

@@ -3,9 +3,10 @@ import type { FormEvent } from 'react'
 import { DAYS, formatTime, overlaps, parseTime } from '../lib/schedule'
 import { toSlots } from '../lib/useTimetable'
 import type { MyClass } from '../lib/useTimetable'
+import { Button } from './ui/Button'
 
 const FIELD =
-  'mt-1 h-12 w-full rounded-xl bg-[#f5f5f7] px-3 text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]'
+  'mt-1 h-12 w-full rounded-xl bg-paper px-3 text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ink'
 
 type TimetableFormProps = {
   classes: MyClass[]
@@ -64,8 +65,8 @@ export function TimetableForm({ classes, onAdd }: TimetableFormProps) {
               type="button"
               aria-pressed={selected}
               onClick={() => toggleDay(day)}
-              className={`h-11 flex-1 cursor-pointer rounded-xl font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 ${
-                selected ? 'bg-[#1d1d1f] text-white' : 'bg-[#f5f5f7]'
+              className={`h-11 flex-1 cursor-pointer rounded-xl font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 ${
+                selected ? 'bg-ink text-white' : 'bg-paper'
               }`}
             >
               {day}
@@ -86,16 +87,13 @@ export function TimetableForm({ classes, onAdd }: TimetableFormProps) {
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[#b64400]">
+        <p role="alert" className="mt-3 text-sm text-warn">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        className="mt-4 h-12 w-full cursor-pointer rounded-xl bg-[#1d1d1f] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2"
-      >
+      <Button type="submit" size="large" wide className="mt-4">
         수업 넣기
-      </button>
+      </Button>
     </form>
   )
 }

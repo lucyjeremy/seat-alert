@@ -14,7 +14,7 @@ export function DevHistoryButton({ courseId }: { courseId: number }) {
       type="button"
       disabled={create.isPending}
       onClick={() => create.mutate()}
-      className="mt-3 h-11 w-full cursor-pointer rounded-xl border border-dashed border-[#86868b] text-sm font-medium"
+      className="mt-3 h-11 w-full cursor-pointer rounded-xl border border-dashed border-faint text-sm font-medium"
     >
       {create.isError ? '가짜 기록을 만들지 못했어요' : '개발용: 이 과목의 기록을 가짜로 바꾸기'}
     </button>

@@ -4,11 +4,11 @@ import type { SeatStatus } from '../lib/seatStatus'
 import type { Course } from '../types/course'
 
 const STATUS_VIEW: Record<SeatStatus, { label: string; labelClass: string; numberClass: string }> = {
-  unknown: { label: '지금 확인 안 됨', labelClass: 'text-[#b64400]', numberClass: 'text-[#86868b]' },
-  unchecked: { label: '찜하면 여석을 확인해요', labelClass: 'text-[#6e6e73]', numberClass: 'text-[#86868b]' },
-  full: { label: '자리 없음', labelClass: 'text-[#6e6e73]', numberClass: 'text-[#86868b]' },
-  few: { label: '얼마 안 남음', labelClass: 'text-[#b64400]', numberClass: 'text-[#1d1d1f]' },
-  open: { label: '자리 있음', labelClass: 'text-[#007a33]', numberClass: 'text-[#1d1d1f]' },
+  unknown: { label: '지금 확인 안 됨', labelClass: 'text-warn', numberClass: 'text-faint' },
+  unchecked: { label: '찜하면 여석을 확인해요', labelClass: 'text-sub', numberClass: 'text-faint' },
+  full: { label: '자리 없음', labelClass: 'text-sub', numberClass: 'text-faint' },
+  few: { label: '얼마 안 남음', labelClass: 'text-warn', numberClass: 'text-ink' },
+  open: { label: '자리 있음', labelClass: 'text-good', numberClass: 'text-ink' },
 }
 
 type SeatCountProps = {
@@ -29,13 +29,13 @@ export function SeatCount({ course, isWatched }: SeatCountProps) {
           {status === 'unchecked' && isWatched ? '1분 안에 확인해요' : view.label}
         </p>
         {course.seatsCheckedAt && (
-          <p className="text-[#6e6e73]">
+          <p className="text-sub">
             {isOld ? '마지막 확인 ' : '확인 '}
             <time dateTime={course.seatsCheckedAt}>{formatCheckedAt(course.seatsCheckedAt)}</time>
           </p>
         )}
       </div>
-      <p className="shrink-0 text-sm text-[#6e6e73]">
+      <p className="shrink-0 text-sm text-sub">
         여석{' '}
         <span className={`text-3xl font-semibold tabular-nums ${view.numberClass}`}>
           {course.seatsCheckedAt ? course.seatsLeft : '–'}

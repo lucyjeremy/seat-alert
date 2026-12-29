@@ -8,10 +8,10 @@ export function CourseListSkeleton() {
         <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="h-60 rounded-2xl bg-white p-6">
-              <div className="h-4 w-20 rounded bg-[#e8e8ed]" />
-              <div className="mt-3 h-6 w-36 rounded bg-[#e8e8ed]" />
-              <div className="mt-5 h-4 w-28 rounded bg-[#e8e8ed]" />
-              <div className="mt-3 h-4 w-44 rounded bg-[#e8e8ed]" />
+              <div className="h-4 w-20 rounded bg-line" />
+              <div className="mt-3 h-6 w-36 rounded bg-line" />
+              <div className="mt-5 h-4 w-28 rounded bg-line" />
+              <div className="mt-3 h-4 w-44 rounded bg-line" />
             </div>
           ))}
         </div>

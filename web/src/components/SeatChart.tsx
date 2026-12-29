@@ -83,9 +83,9 @@ export function SeatChart({ points, openings, from, to }: SeatChartProps) {
   return (
     <figure>
       <figcaption aria-live="polite" className="flex items-baseline justify-between text-sm">
-        <span className="text-[#6e6e73]">{selected === null ? '마지막 확인' : DATE_TIME.format(shownTime)}</span>
-        <span className="text-[#6e6e73]">
-          여석 <span className="text-xl font-semibold text-[#1d1d1f]">{shownSeats}</span>
+        <span className="text-sub">{selected === null ? '마지막 확인' : DATE_TIME.format(shownTime)}</span>
+        <span className="text-sub">
+          여석 <span className="text-xl font-semibold text-ink">{shownSeats}</span>
         </span>
       </figcaption>
 
@@ -99,12 +99,12 @@ export function SeatChart({ points, openings, from, to }: SeatChartProps) {
         onPointerLeave={() => setSelected(null)}
         onKeyDown={step}
         onBlur={() => setSelected(null)}
-        className="mt-2 w-full touch-pan-y rounded-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+        className="mt-2 w-full touch-pan-y rounded-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         {ticks.map((seats) => (
           <g key={seats}>
             <line x1={LEFT} x2={RIGHT} y1={y(seats)} y2={y(seats)} stroke="#e8e8ed" />
-            <text x={LEFT - 7} y={y(seats) + 4} textAnchor="end" className="fill-[#6e6e73] text-[11px] tabular-nums">
+            <text x={LEFT - 7} y={y(seats) + 4} textAnchor="end" className="fill-sub text-[11px] tabular-nums">
               {seats}
             </text>
           </g>
@@ -115,13 +115,13 @@ export function SeatChart({ points, openings, from, to }: SeatChartProps) {
             x={Math.min(Math.max(x(tick.time), LEFT + 8), RIGHT - 8)}
             y={BOTTOM + 17}
             textAnchor="middle"
-            className="fill-[#6e6e73] text-[11px] tabular-nums"
+            className="fill-sub text-[11px] tabular-nums"
           >
             {tick.label}
           </text>
         ))}
 
-        <path d={area} className="fill-[#1d1d1f]/8" />
+        <path d={area} className="fill-ink/8" />
         <path d={line} fill="none" stroke="#1d1d1f" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {openings.map((opening) => (
           <circle

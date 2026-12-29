@@ -7,7 +7,7 @@ export function FavoriteSaveError({ favorites }: { favorites: Favorites }) {
   return (
     <div
       role="alert"
-      className="fixed inset-x-5 bottom-5 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-[#1d1d1f] py-2 pr-2 pl-5 text-sm text-white"
+      className="fixed inset-x-5 bottom-5 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-2 pr-2 pl-5 text-sm text-white"
     >
       <p>찜을 바꾸지 못했어요. 다시 눌러주세요.</p>
       <button

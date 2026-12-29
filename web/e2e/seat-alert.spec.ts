@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
@@ -245,3 +246,20 @@ test('관리자가 꾸며 쓴 공지가 학생 화면에 그대로 나오고, �
   await expect(page.getByText('아직 공지가 없어요.')).toBeVisible()
   expect(blocked).toEqual([])
 })
+
+// 글자가 바탕과 잘 구분되는지, 화면을 읽어주는 기능으로도 쓸 수 있는지 axe라는 도구로 본다.
+for (const path of ['/', '/?favorite=1', '/courses/1', '/free-time', '/inquiries', '/privacy', '/notices', '/admin']) {
+  test(`누구나 쓸 수 있는 화면인지 검사한다: ${path}`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page.locator('h1').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+
+    await page.evaluate(readFileSync('node_modules/axe-core/axe.min.js', 'utf8'))
+    const problems = await page.evaluate(async () => {
+      const { axe } = window as unknown as { axe: typeof import('axe-core') }
+      const { violations } = await axe.run()
+      return violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes[0].html})`)
+    })
+    expect(problems).toEqual([])
+  })
+}

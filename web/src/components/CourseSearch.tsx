@@ -27,10 +27,10 @@ export function CourseSearch({ filter, categories, onChange }: CourseSearchProps
         placeholder="과목명이나 교수"
         value={filter.query}
         onChange={(event) => onChange({ ...filter, query: event.target.value })}
-        className="h-12 min-w-0 rounded-xl sm:flex-1 bg-white px-4 text-base outline-none placeholder:text-[#6e6e73] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+        className="h-12 min-w-0 rounded-xl sm:flex-1 bg-white px-4 text-base outline-none placeholder:text-sub focus-visible:ring-2 focus-visible:ring-ink"
       />
 
-      <div role="group" aria-label="영역" className="flex gap-1 rounded-xl bg-[#e8e8ed] p-1">
+      <div role="group" aria-label="영역" className="flex gap-1 rounded-xl bg-line p-1">
         {options.map((option) => {
           const selected = filter.category === option.value
           return (
@@ -39,8 +39,8 @@ export function CourseSearch({ filter, categories, onChange }: CourseSearchProps
               type="button"
               aria-pressed={selected}
               onClick={() => onChange({ ...filter, category: option.value })}
-              className={`h-10 flex-1 cursor-pointer rounded-lg px-5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] ${
-                selected ? 'bg-white text-[#1d1d1f]' : 'text-[#5f5f64] hover:text-[#1d1d1f]'
+              className={`h-10 flex-1 cursor-pointer rounded-lg px-5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                selected ? 'bg-white text-ink' : 'text-[#5f5f64] hover:text-ink'
               }`}
             >
               {option.label}

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { KIND_LABEL, sendInquiry, TooManyInquiriesError } from '../api/inquiries'
 import type { InquiryKind } from '../api/inquiries'
 import { MAX_PHOTO_MB, shrinkPhoto } from '../lib/shrinkPhoto'
+import { Button } from './ui/Button'
 
 const MAX_LENGTH = 1000
 
@@ -63,7 +64,7 @@ export function InquiryForm() {
           {(Object.keys(KIND_LABEL) as InquiryKind[]).map((value) => (
             <label
               key={value}
-              className="flex h-11 cursor-pointer items-center rounded-full bg-[#f5f5f7] px-5 text-sm font-medium has-checked:bg-[#1d1d1f] has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-[#1d1d1f] has-focus-visible:ring-offset-2"
+              className="flex h-11 cursor-pointer items-center rounded-full bg-paper px-5 text-sm font-medium has-checked:bg-ink has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-ink has-focus-visible:ring-offset-2"
             >
               <input
                 type="radio"
@@ -90,12 +91,12 @@ export function InquiryForm() {
         value={content}
         onChange={(event) => setContent(event.target.value)}
         placeholder={HINT[kind]}
-        className="mt-3 w-full resize-y rounded-xl bg-[#f5f5f7] p-4 text-base outline-none placeholder:text-[#6e6e73] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+        className="mt-3 w-full resize-y rounded-xl bg-paper p-4 text-base outline-none placeholder:text-sub focus-visible:ring-2 focus-visible:ring-ink"
       />
-      <p className="mt-2 text-sm text-[#6e6e73]">이름, 학번, 비밀번호는 적지 마세요. 사진에 보이면 가리고 올려주세요.</p>
+      <p className="mt-2 text-sm text-sub">이름, 학번, 비밀번호는 적지 마세요. 사진에 보이면 가리고 올려주세요.</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-        <label className="flex h-11 cursor-pointer items-center rounded-full bg-[#f5f5f7] px-5 font-medium has-focus-visible:ring-2 has-focus-visible:ring-[#1d1d1f] has-focus-visible:ring-offset-2">
+        <label className="flex h-11 cursor-pointer items-center rounded-full bg-paper px-5 font-medium has-focus-visible:ring-2 has-focus-visible:ring-ink has-focus-visible:ring-offset-2">
           <input
             ref={photoInput}
             type="file"
@@ -113,24 +114,26 @@ export function InquiryForm() {
             </button>
           </>
         ) : (
-          <span className="text-[#6e6e73]">한 장, {MAX_PHOTO_MB}MB까지</span>
+          <span className="text-sub">한 장, {MAX_PHOTO_MB}MB까지</span>
         )}
       </div>
 
-      <button
+      <Button
         type="submit"
+        size="large"
+        wide
         disabled={send.isPending || content.trim() === ''}
-        className="mt-6 h-12 w-full cursor-pointer rounded-xl bg-[#1d1d1f] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40"
+        className="mt-6"
       >
         {send.isPending ? '보내는 중' : '보내기'}
-      </button>
+      </Button>
       {send.isSuccess && (
-        <p role="status" className="mt-3 text-sm text-[#007a33]">
+        <p role="status" className="mt-3 text-sm text-good">
           보냈어요. 답변은 이 화면에서 볼 수 있고, 알림을 켜뒀으면 알림으로도 알려드려요.
         </p>
       )}
       {send.error && (
-        <p role="alert" className="mt-3 text-sm text-[#b64400]">
+        <p role="alert" className="mt-3 text-sm text-warn">
           {getErrorText(send.error)}
         </p>
       )}

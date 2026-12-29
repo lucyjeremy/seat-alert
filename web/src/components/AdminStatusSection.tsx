@@ -7,12 +7,12 @@ import { formatCheckedAt } from '../lib/formatCheckedAt'
 import { RetryMessage } from './RetryMessage'
 
 const DAY = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' })
-const PROBLEM = 'text-[#b64400]'
+const PROBLEM = 'text-warn'
 
 function Figure({ label, isProblem = false, children }: { label: string; isProblem?: boolean; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-sm text-[#6e6e73]">{label}</dt>
+      <dt className="text-sm text-sub">{label}</dt>
       <dd className={`mt-1 text-xl font-semibold ${isProblem ? PROBLEM : ''}`}>{children}</dd>
     </div>
   )
@@ -25,7 +25,7 @@ function Summary({ status }: { status: AdminStatus }) {
   return (
     <section className="mt-6 rounded-2xl bg-white p-6">
       <h2 className={`text-xl font-semibold ${health.ok ? '' : PROBLEM}`}>{health.title}</h2>
-      <p className="mt-1 text-sm text-[#6e6e73]">{health.description}</p>
+      <p className="mt-1 text-sm text-sub">{health.description}</p>
       <dl className="mt-6 grid grid-cols-[1.5fr_1fr_1fr] gap-3">
         <Figure label="마지막 확인">{status.lastCheckedAt ? formatCheckedAt(status.lastCheckedAt) : '없음'}</Figure>
         <Figure label="오늘 실패" isProblem={today.failedChecks > 0}>
@@ -42,7 +42,7 @@ function DayTable({ days }: { days: AdminDay[] }) {
     <section className="mt-4 rounded-2xl bg-white p-6">
       <h2 className="text-lg font-semibold">최근 7일</h2>
       <table className="mt-3 w-full text-right text-sm tabular-nums">
-        <thead className="text-[#6e6e73]">
+        <thead className="text-sub">
           <tr>
             <th scope="col" className="py-2 text-left font-normal">
               날짜
@@ -63,7 +63,7 @@ function DayTable({ days }: { days: AdminDay[] }) {
         </thead>
         <tbody>
           {days.map((day, index) => (
-            <tr key={day.date} className="border-t border-[#e8e8ed]">
+            <tr key={day.date} className="border-t border-line">
               <th scope="row" className="py-2.5 text-left font-normal whitespace-nowrap">
                 {index === 0 ? '오늘' : DAY.format(new Date(`${day.date}T00:00:00`))}
               </th>
@@ -75,7 +75,7 @@ function DayTable({ days }: { days: AdminDay[] }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-sm text-[#6e6e73]">
+      <p className="mt-3 text-sm text-sub">
         실패는 찜한 과목 중 하나라도 못 읽은 횟수예요. 찜한 과목이 없으면 확인을 쉬고, 시험 알림은 세지 않아요.
       </p>
     </section>

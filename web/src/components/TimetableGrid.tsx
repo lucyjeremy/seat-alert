@@ -15,7 +15,7 @@ export function TimetableGrid({ classes }: { classes: MyClass[] }) {
   const hours = Array.from({ length: to - from }, (_, index) => from + index)
 
   return (
-    <div aria-hidden="true" className="text-xs text-[#6e6e73]">
+    <div aria-hidden="true" className="text-xs text-sub">
       <div className="flex pl-6">
         {days.map((day) => (
           <p key={day} className="flex-1 pb-2 text-center">
@@ -31,8 +31,8 @@ export function TimetableGrid({ classes }: { classes: MyClass[] }) {
             </p>
           ))}
         </div>
-        <div className="relative flex flex-1 divide-x divide-[#e8e8ed] border-b border-[#e8e8ed]">
-          <div className="absolute inset-0 divide-y divide-[#e8e8ed] border-t border-[#e8e8ed]">
+        <div className="relative flex flex-1 divide-x divide-line border-b border-line">
+          <div className="absolute inset-0 divide-y divide-line border-t border-line">
             {hours.map((hour) => (
               <div key={hour} style={{ height: HOUR_HEIGHT }} />
             ))}
@@ -48,7 +48,7 @@ export function TimetableGrid({ classes }: { classes: MyClass[] }) {
                       top: ((slot.start - from * 60) / 60) * HOUR_HEIGHT,
                       height: ((slot.end - slot.start) / 60) * HOUR_HEIGHT,
                     }}
-                    className="absolute inset-x-0.5 overflow-hidden rounded-md bg-[#1d1d1f] px-1 py-0.5 text-white tabular-nums"
+                    className="absolute inset-x-0.5 overflow-hidden rounded-md bg-ink px-1 py-0.5 text-white tabular-nums"
                   >
                     {formatTime(slot.start)}
                   </p>

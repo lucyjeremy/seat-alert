@@ -16,6 +16,8 @@ import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
 import { TimetableForm } from './TimetableForm'
 import { TimetableGrid } from './TimetableGrid'
+import { BackLink } from './ui/BackLink'
+import { Button } from './ui/Button'
 
 // 내 시간표를 넣으면 빈 시간에 들어가면서 지금 자리 있는 과목만 보여준다.
 export function FreeTimePage() {
@@ -23,18 +25,18 @@ export function FreeTimePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-8">
-      <a href="/" className="-ml-1 inline-flex h-11 items-center px-1 text-sm font-medium">
-        ‹ 전체 과목
-      </a>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">빈 시간 찾기</h1>
-      <p className="mt-2 text-[#6e6e73]">듣는 수업을 넣으면, 안 겹치면서 지금 자리 있는 과목만 보여줘요.</p>
+      <header>
+        <BackLink href="/">전체 과목</BackLink>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">빈 시간 찾기</h1>
+        <p className="mt-2 text-sub">듣는 수업을 넣으면, 안 겹치면서 지금 자리 있는 과목만 보여줘요.</p>
+      </header>
 
       <main>
         <section aria-label="내 시간표" className="mt-6 grid gap-8 rounded-2xl bg-white p-6 md:grid-cols-2">
           <div>
             <TimetableForm classes={classes} onAdd={add} />
             <MyClasses classes={classes} onRemove={remove} />
-            <p className="mt-4 text-sm text-[#6e6e73]">시간표는 이 기기에만 저장되고, 서버로 보내지 않아요.</p>
+            <p className="mt-4 text-sm text-sub">시간표는 이 기기에만 저장되고, 서버로 보내지 않아요.</p>
           </div>
           <TimetableGrid classes={classes} />
         </section>
@@ -51,7 +53,7 @@ function MyClasses({ classes, onRemove }: { classes: MyClass[]; onRemove: (myCla
   if (classes.length === 0) return null
 
   return (
-    <ul className="mt-4 divide-y divide-[#e8e8ed]">
+    <ul className="mt-4 divide-y divide-line">
       {classes.map((myClass) => {
         const label = `${myClass.days} ${formatTime(myClass.start)}~${formatTime(myClass.end)}`
         return (
@@ -61,7 +63,7 @@ function MyClasses({ classes, onRemove }: { classes: MyClass[]; onRemove: (myCla
               type="button"
               aria-label={`${label} 빼기`}
               onClick={() => onRemove(myClass)}
-              className="h-11 cursor-pointer px-3 text-[#6e6e73] underline underline-offset-4"
+              className="h-11 cursor-pointer px-3 text-sub underline underline-offset-4"
             >
               빼기
             </button>
@@ -116,23 +118,24 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
 
       {unchecked.length > 0 && (
         <div className="mt-8">
-          <p className="text-sm text-[#6e6e73]">
+          <p className="text-sm text-sub">
             누군가 찜한 과목만 1분마다 여석을 확인해요. 시간은 맞지만 여석을 모르는 과목이 {unchecked.length}개 있어요.
           </p>
-          <button
-            type="button"
+          <Button
+            color="plain"
+            size="small"
             aria-expanded={showUnchecked}
             onClick={() => setShowUnchecked(!showUnchecked)}
-            className="mt-3 h-11 cursor-pointer rounded-full bg-white px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+            className="mt-3"
           >
             {showUnchecked ? '여석 모르는 과목 접기' : '여석 모르는 과목도 보기'}
-          </button>
+          </Button>
           {showUnchecked && <UncheckedCourses courses={unchecked} favorites={favorites} />}
         </div>
       )}
 
       {noTimeCount > 0 && (
-        <p className="mt-6 text-sm text-[#6e6e73]">강의시간을 읽을 수 없는 과목 {noTimeCount}개는 뺐어요.</p>
+        <p className="mt-6 text-sm text-sub">강의시간을 읽을 수 없는 과목 {noTimeCount}개는 뺐어요.</p>
       )}
       <FavoriteSaveError favorites={favorites} />
     </section>
@@ -144,19 +147,19 @@ function UncheckedCourses({ courses, favorites }: { courses: Course[]; favorites
   return (
     <>
       <p className="mt-4 text-sm">하트를 누르면 1분쯤 뒤에 확인하고, 자리가 있으면 위에 나와요.</p>
-      <ul className="mt-3 divide-y divide-[#e8e8ed] rounded-2xl bg-white pr-3 pl-6">
+      <ul className="mt-3 divide-y divide-line rounded-2xl bg-white pr-3 pl-6">
         {courses.map((course) => {
           const isFavorite = favorites.favoriteIds?.includes(course.id) ?? false
           return (
             <li key={course.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="font-medium">
-                  {course.name} <span className="font-normal text-[#6e6e73]">{course.section}분반</span>
+                  {course.name} <span className="font-normal text-sub">{course.section}분반</span>
                 </p>
-                <p className="text-sm text-[#6e6e73]">
+                <p className="text-sm text-sub">
                   {course.category} · {course.professor}
                 </p>
-                <p className="text-sm text-[#6e6e73]">{course.schedule}</p>
+                <p className="text-sm text-sub">{course.schedule}</p>
               </div>
               <FavoriteButton
                 course={course}

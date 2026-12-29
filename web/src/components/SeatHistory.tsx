@@ -37,14 +37,14 @@ export function SeatHistory({ course }: { course: Course }) {
     <section className="mt-8">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">자리 기록</h2>
-        <div role="group" aria-label="기간" className="flex gap-1 rounded-xl bg-[#e8e8ed] p-1">
+        <div role="group" aria-label="기간" className="flex gap-1 rounded-xl bg-line p-1">
           {RANGES.map((range) => (
             <button
               key={range.days}
               type="button"
               aria-pressed={days === range.days}
               onClick={() => setDays(range.days)}
-              className={`h-9 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] ${
+              className={`h-9 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink ${
                 days === range.days ? 'bg-white' : 'text-[#5f5f64]'
               }`}
             >
@@ -98,7 +98,7 @@ function HistoryCard({ course, records, days }: HistoryCardProps) {
         <SeatChart points={toSeatPoints(records, from)} openings={openings} from={from} to={to} />
       </div>
       {openings.length > 0 && <Openings openings={openings} />}
-      <p className="mt-4 text-sm text-[#6e6e73]">누군가 찜해서 여석을 확인하던 동안의 기록이에요.</p>
+      <p className="mt-4 text-sm text-sub">누군가 찜해서 여석을 확인하던 동안의 기록이에요.</p>
     </div>
   )
 }
@@ -110,14 +110,14 @@ function Openings({ openings }: { openings: Opening[] }) {
   return (
     <>
       <h3 className="mt-4 flex items-center gap-2 text-sm font-semibold">
-        <span aria-hidden="true" className="size-2.5 rounded-full bg-[#007a33]" />
+        <span aria-hidden="true" className="size-2.5 rounded-full bg-good" />
         자리가 난 때
       </h3>
-      <ul className="mt-1 divide-y divide-[#e8e8ed] text-sm">
+      <ul className="mt-1 divide-y divide-line text-sm">
         {shown.map((opening) => (
           <li key={opening.time} className="flex items-baseline justify-between gap-3 py-2.5">
             <span className="tabular-nums">{OPENED_AT.format(opening.time)}</span>
-            <span className="shrink-0 text-[#6e6e73]">
+            <span className="shrink-0 text-sub">
               {opening.seats}자리 ·{' '}
               {opening.lastedMinutes === null ? '아직 있어요' : `${formatDuration(opening.lastedMinutes)} 만에 참`}
             </span>

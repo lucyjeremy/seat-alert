@@ -7,7 +7,7 @@ type RetryMessageProps = {
 // 화면은 그대로 두고 한 줄로 알려주는 실패 안내
 export function RetryMessage({ message, isFetching, onRetry }: RetryMessageProps) {
   return (
-    <p role="alert" className="mt-6 text-sm text-[#b64400]">
+    <p role="alert" className="mt-6 text-sm text-warn">
       {message}{' '}
       <button
         type="button"

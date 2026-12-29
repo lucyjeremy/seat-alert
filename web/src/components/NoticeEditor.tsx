@@ -18,7 +18,7 @@ export function NoticeEditor({ initialHtml, onChange }: NoticeEditorProps) {
   })
 
   return (
-    <div className="rounded-xl bg-[#f5f5f7] focus-within:ring-2 focus-within:ring-[#1d1d1f]">
+    <div className="rounded-xl bg-paper focus-within:ring-2 focus-within:ring-ink">
       <Toolbar editor={editor} />
       <EditorContent editor={editor} />
     </div>
@@ -63,7 +63,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       role="toolbar"
       aria-label="꾸미기"
       style={isAboveKeyboard ? { bottom: keyboardInset } : undefined}
-      className={`flex gap-1 overflow-x-auto border-[#e8e8ed] p-2 ${
+      className={`flex gap-1 overflow-x-auto border-line p-2 ${
         isAboveKeyboard ? 'fixed inset-x-0 z-10 border-t bg-white' : 'border-b'
       }`}
     >
@@ -75,8 +75,8 @@ function Toolbar({ editor }: { editor: Editor }) {
           // 누를 때 글 쓰는 칸에서 벗어나면 키보드가 내려간다.
           onMouseDown={(event) => event.preventDefault()}
           onClick={tool.run}
-          className={`h-10 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] ${
-            tool.isOn ? 'bg-[#1d1d1f] text-white' : ''
+          className={`h-10 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+            tool.isOn ? 'bg-ink text-white' : ''
           }`}
         >
           {tool.label}

@@ -34,6 +34,7 @@ jobs:
       - run: npm run lint
       - run: npm run build # 타입 검사도 여기서 한다
       - run: npm test
+      - run: npm run build-storybook
 
       # 합치기 전의 화면도 만들어서 크기를 비교한다. 실패해도 검사는 통과로 본다.
       - name: 화면 파일 크기를 댓글로 달기

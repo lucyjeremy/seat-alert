@@ -9,6 +9,8 @@ import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
 import { SeatCount } from './SeatCount'
 import { SeatHistory } from './SeatHistory'
+import { BackLink } from './ui/BackLink'
+import { buttonStyle } from './ui/buttonStyle'
 
 function goToFavorites() {
   window.location.assign('/?favorite=1')
@@ -25,9 +27,9 @@ export function CoursePage({ courseId }: { courseId: number }) {
 
   return (
     <div className="mx-auto max-w-md px-5 py-8">
-      <a href="/?favorite=1" className="-ml-1 inline-flex h-11 items-center px-1 text-sm font-medium">
-        ‹ 찜한 과목
-      </a>
+      <header>
+        <BackLink href="/?favorite=1">찜한 과목</BackLink>
+      </header>
 
       <main>
         {!courses && !isError && (
@@ -63,27 +65,27 @@ export function CoursePage({ courseId }: { courseId: number }) {
             )}
 
             <section className="mt-2 rounded-2xl bg-white p-6">
-              <p className="text-sm text-[#6e6e73]">
+              <p className="text-sm text-sub">
                 {course.category} · {course.credits}학점
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight">{course.name}</h1>
               <p className="mt-3 text-sm">
                 {course.professor} · {course.section}분반
               </p>
-              <p className="mt-1 text-sm text-[#6e6e73]">{course.schedule}</p>
+              <p className="mt-1 text-sm text-sub">{course.schedule}</p>
 
               <div className="mt-6">
                 <SeatCount course={course} isWatched={(favoriteCount ?? 0) > 0} />
               </div>
               {favoriteCount !== undefined && favoriteCount > 0 && (
-                <p className="mt-3 text-sm text-[#6e6e73]">
-                  <span className="font-medium text-[#1d1d1f] tabular-nums">{favoriteCount}명</span>이 이 분반을 찜했어요.
+                <p className="mt-3 text-sm text-sub">
+                  <span className="font-medium text-ink tabular-nums">{favoriteCount}명</span>이 이 분반을 찜했어요.
                 </p>
               )}
 
-              <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#e8e8ed] pt-4">
+              <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
                 <div>
-                  <p className="text-sm text-[#6e6e73]">과목번호</p>
+                  <p className="text-sm text-sub">과목번호</p>
                   <p className="font-semibold tabular-nums">{course.code}</p>
                 </div>
                 <CopyButton text={course.code} label="복사하기" />
@@ -93,11 +95,11 @@ export function CoursePage({ courseId }: { courseId: number }) {
                 href={REGISTRATION_PAGE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 flex h-12 items-center justify-center rounded-xl bg-[#1d1d1f] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2"
+                className={buttonStyle({ size: 'large', className: 'mt-4 flex items-center justify-center' })}
               >
                 수강신청 페이지로 가기
               </a>
-              <p className="mt-3 text-sm text-[#6e6e73]">
+              <p className="mt-3 text-sm text-sub">
                 신청은 학교 페이지에서 직접 해야 해요. 그사이에 자리가 찰 수 있어요.
               </p>
             </section>
@@ -121,19 +123,19 @@ function OpenCourses({ courses }: { courses: ReturnType<typeof findOpenCourses> 
   return (
     <>
       {courses.length > 0 ? (
-        <ul className="mt-3 divide-y divide-[#e8e8ed] rounded-2xl bg-white px-6">
+        <ul className="mt-3 divide-y divide-line rounded-2xl bg-white px-6">
           {courses.map((course) => (
             <li key={course.id}>
               <a href={`/courses/${course.id}`} className="flex items-center justify-between gap-4 py-4">
                 <div>
                   <p className="font-medium">
-                    {course.name} <span className="font-normal text-[#6e6e73]">{course.section}분반</span>
+                    {course.name} <span className="font-normal text-sub">{course.section}분반</span>
                   </p>
-                  <p className="mt-0.5 text-sm text-[#6e6e73]">{course.professor}</p>
-                  <p className="text-sm text-[#6e6e73]">{course.schedule}</p>
+                  <p className="mt-0.5 text-sm text-sub">{course.professor}</p>
+                  <p className="text-sm text-sub">{course.schedule}</p>
                 </div>
-                <p className="shrink-0 text-sm text-[#6e6e73]">
-                  여석 <span className="text-lg font-semibold text-[#1d1d1f] tabular-nums">{course.seatsLeft}</span>
+                <p className="shrink-0 text-sm text-sub">
+                  여석 <span className="text-lg font-semibold text-ink tabular-nums">{course.seatsLeft}</span>
                 </p>
               </a>
             </li>
@@ -142,7 +144,7 @@ function OpenCourses({ courses }: { courses: ReturnType<typeof findOpenCourses> 
       ) : (
         <p className="mt-3 rounded-2xl bg-white px-6 py-8 text-center text-sm">지금은 자리 있는 과목이 안 보여요.</p>
       )}
-      <p className="mt-3 text-sm text-[#6e6e73]">누군가 찜한 과목만 1분마다 확인해서, 여기 없는 과목에도 자리가 있을 수 있어요.</p>
+      <p className="mt-3 text-sm text-sub">누군가 찜한 과목만 1분마다 확인해서, 여기 없는 과목에도 자리가 있을 수 있어요.</p>
     </>
   )
 }

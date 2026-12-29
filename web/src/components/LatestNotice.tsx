@@ -15,11 +15,11 @@ export function LatestNotice() {
   return (
     <a
       href="/notices"
-      className="mt-6 flex items-center gap-3 rounded-2xl bg-white px-6 py-4 outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+      className="mt-6 flex items-center gap-3 rounded-2xl bg-white px-6 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ink"
     >
-      <span className="shrink-0 text-sm text-[#6e6e73]">공지</span>
+      <span className="shrink-0 text-sm text-sub">공지</span>
       <span className="truncate font-medium">{latest.title}</span>
-      <span aria-hidden="true" className="ml-auto text-[#86868b]">
+      <span aria-hidden="true" className="ml-auto text-faint">
         ›
       </span>
     </a>

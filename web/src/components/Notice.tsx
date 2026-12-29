@@ -1,3 +1,5 @@
+import { Button } from './ui/Button'
+
 type NoticeProps = {
   title: string
   description: string
@@ -10,14 +12,10 @@ export function Notice({ title, description, actionLabel, onAction }: NoticeProp
   return (
     <div className="mt-3 rounded-2xl bg-white px-6 py-16 text-center">
       <p className="text-lg font-semibold">{title}</p>
-      <p className="mt-1 text-sm text-[#6e6e73]">{description}</p>
-      <button
-        type="button"
-        onClick={onAction}
-        className="mt-6 h-11 cursor-pointer rounded-full bg-[#1d1d1f] px-6 text-sm font-medium text-white"
-      >
+      <p className="mt-1 text-sm text-sub">{description}</p>
+      <Button onClick={onAction} className="mt-6">
         {actionLabel}
-      </button>
+      </Button>
     </div>
   )
 }

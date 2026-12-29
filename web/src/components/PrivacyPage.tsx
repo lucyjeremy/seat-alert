@@ -4,9 +4,8 @@ import { useState } from 'react'
 import { forgetDevice } from '../api/device'
 import { turnOffAlerts } from '../lib/pushAlerts'
 import { Footer } from './Footer'
-
-const BUTTON =
-  'h-12 cursor-pointer rounded-xl px-6 font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60'
+import { BackLink } from './ui/BackLink'
+import { Button } from './ui/Button'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -26,11 +25,11 @@ function List({ children }: { children: ReactNode }) {
 export function PrivacyPage() {
   return (
     <div className="mx-auto max-w-xl px-5 py-8">
-      <a href="/" className="-ml-1 inline-flex h-11 items-center px-1 text-sm font-medium">
-        ‹ 전체 과목
-      </a>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">개인정보 안내</h1>
-      <p className="mt-2 text-[#6e6e73]">이름, 학번, 학교 비밀번호는 받지 않아요. 그래서 누구인지는 저희도 몰라요.</p>
+      <header>
+        <BackLink href="/">전체 과목</BackLink>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">개인정보 안내</h1>
+        <p className="mt-2 text-sub">이름, 학번, 학교 비밀번호는 받지 않아요. 그래서 누구인지는 저희도 몰라요.</p>
+      </header>
 
       <main className="mt-6">
         <Section title="저장하는 것">
@@ -64,7 +63,7 @@ export function PrivacyPage() {
           <ForgetMe />
         </Section>
 
-        <p className="mt-4 text-sm text-[#6e6e73]">
+        <p className="mt-4 text-sm text-sub">
           궁금한 점은{' '}
           <a href="/inquiries" className="underline underline-offset-4">
             문의하기
@@ -92,7 +91,7 @@ function ForgetMe() {
 
   if (forget.isSuccess) {
     return (
-      <p role="status" className="pt-2 font-medium text-[#007a33]">
+      <p role="status" className="pt-2 font-medium text-good">
         모두 지웠어요.
       </p>
     )
@@ -102,30 +101,25 @@ function ForgetMe() {
     <div className="pt-2">
       {isAsking ? (
         <>
-          <p className="font-medium text-[#1d1d1f]">
+          <p className="font-medium text-ink">
             찜, 학년, 알림 주소, 문의, 시간표가 모두 사라지고 되돌릴 수 없어요. 지울까요?
           </p>
           <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              disabled={forget.isPending}
-              onClick={() => forget.mutate()}
-              className={`${BUTTON} bg-[#c40000] text-white`}
-            >
+            <Button color="danger" size="large" disabled={forget.isPending} onClick={() => forget.mutate()}>
               {forget.isPending ? '지우는 중' : '지우기'}
-            </button>
-            <button type="button" onClick={() => setIsAsking(false)} className={`${BUTTON} bg-[#f5f5f7]`}>
+            </Button>
+            <Button color="soft" size="large" onClick={() => setIsAsking(false)}>
               그만두기
-            </button>
+            </Button>
           </div>
         </>
       ) : (
-        <button type="button" onClick={() => setIsAsking(true)} className={`${BUTTON} bg-[#f5f5f7]`}>
+        <Button color="soft" size="large" onClick={() => setIsAsking(true)}>
           내 정보 모두 지우기
-        </button>
+        </Button>
       )}
       {forget.error && (
-        <p role="alert" className="mt-3 text-sm text-[#b64400]">
+        <p role="alert" className="mt-3 text-sm text-warn">
           지우지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.
         </p>
       )}

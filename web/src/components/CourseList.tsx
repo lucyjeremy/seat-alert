@@ -8,6 +8,7 @@ import { CourseSearch } from './CourseSearch'
 import { FavoriteSaveError } from './FavoriteSaveError'
 import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
+import { Button } from './ui/Button'
 
 export function CourseList() {
   const { data: allCourses, isError, isFetching, refetch } = useCourses()
@@ -80,19 +81,17 @@ export function CourseList() {
       )}
 
       <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-        <p role="status" className="text-[#6e6e73]">
+        <p role="status" className="text-sub">
           예시 과목 {courses.length.toLocaleString()}개
         </p>
-        <button
-          type="button"
+        <Button
+          color={activeFilter.favoritesOnly ? 'primary' : 'plain'}
+          size="small"
           aria-pressed={activeFilter.favoritesOnly}
           onClick={() => setFilter({ ...activeFilter, favoritesOnly: !activeFilter.favoritesOnly })}
-          className={`h-11 cursor-pointer rounded-full px-5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 ${
-            activeFilter.favoritesOnly ? 'bg-[#1d1d1f] text-white' : 'bg-white text-[#1d1d1f]'
-          }`}
         >
           찜한 과목만 <span className="tabular-nums">{favoriteIds.length}</span>
-        </button>
+        </Button>
       </div>
 
       <CourseGrid courses={courses} allCourses={allCourses} favorites={favorites} />

@@ -5,11 +5,9 @@ import { reportError } from '../lib/errorReporting'
 import { isIos, loadAlertStatus, turnOffAlerts, turnOnAlerts } from '../lib/pushAlerts'
 import type { AlertStatus } from '../lib/pushAlerts'
 import { AlertSchedule } from './AlertSchedule'
+import { Button } from './ui/Button'
 
 const KEY = ['alert-status']
-
-const BUTTON =
-  'h-11 shrink-0 cursor-pointer rounded-full px-6 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60'
 
 // 브라우저가 알림 주소를 만들어 주지 못할 때 나는 오류 이름
 const NO_PUSH_SERVICE = ['AbortError', 'NotSupportedError']
@@ -86,14 +84,14 @@ export function AlertSettings() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-semibold">{text.title}</h2>
-          <div className="mt-1 text-sm text-[#6e6e73]">{text.body}</div>
+          <div className="mt-1 text-sm text-sub">{text.body}</div>
           {isPending && status === 'off' && (
             <p role="status" className="mt-2 text-sm">
               처음 켤 때는 1분쯤 걸릴 수 있어요.
             </p>
           )}
           {error && (
-            <p role="alert" className="mt-2 text-sm text-[#b64400]">
+            <p role="alert" className="mt-2 text-sm text-warn">
               {getErrorText(error)}
             </p>
           )}
@@ -109,7 +107,7 @@ export function AlertSettings() {
               </button>
               {test.isSuccess && <p role="status">보냈어요. 몇 초 안에 알림이 안 오면 기기 설정에서 알림을 확인해주세요.</p>}
               {test.isError && (
-                <p role="alert" className="text-[#b64400]">
+                <p role="alert" className="text-warn">
                   보내지 못했어요. 알림을 껐다가 다시 켜보세요.
                 </p>
               )}
@@ -118,30 +116,25 @@ export function AlertSettings() {
         </div>
 
         {isError && (
-          <button type="button" onClick={() => refetch()} className={`${BUTTON} bg-[#1d1d1f] text-white`}>
+          <Button onClick={() => refetch()} className="shrink-0">
             다시 확인하기
-          </button>
+          </Button>
         )}
         {!isError && status === 'off' && (
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => mutate(true)}
-            className={`${BUTTON} bg-[#1d1d1f] text-white`}
-          >
+          <Button disabled={isPending} onClick={() => mutate(true)} className="shrink-0">
             {isPending ? '켜는 중' : '알림 켜기'}
-          </button>
+          </Button>
         )}
         {!isError && status === 'on' && (
-          <button type="button" disabled={isPending} onClick={() => mutate(false)} className={`${BUTTON} bg-[#f5f5f7]`}>
+          <Button color="soft" disabled={isPending} onClick={() => mutate(false)} className="shrink-0">
             {isPending ? '끄는 중' : '알림 끄기'}
-          </button>
+          </Button>
         )}
       </div>
 
       {/* 알림을 받을 수 있는 기기에서만 학년을 고르게 한다. */}
       {!isError && (status === 'on' || status === 'off') && (
-        <div className="mt-5 border-t border-[#e8e8ed] pt-5">
+        <div className="mt-5 border-t border-line pt-5">
           <AlertSchedule />
         </div>
       )}

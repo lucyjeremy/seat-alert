@@ -6,6 +6,7 @@ import { KIND_LABEL } from '../api/inquiries'
 import { ADMIN_QUERY } from '../lib/adminQuery'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
 import { RetryMessage } from './RetryMessage'
+import { Button } from './ui/Button'
 
 const queryKey = ['admin', 'inquiries']
 
@@ -21,7 +22,7 @@ export function AdminInquiries() {
   return (
     <section className="mt-4 rounded-2xl bg-white p-6">
       <h2 className="text-lg font-semibold">
-        문의{data && data.waiting > 0 && <span className="text-[#b64400]"> 답변 기다림 {data.waiting}</span>}
+        문의{data && data.waiting > 0 && <span className="text-warn"> 답변 기다림 {data.waiting}</span>}
       </h2>
       {isError && (
         <RetryMessage message="문의를 불러오지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
@@ -34,12 +35,12 @@ export function AdminInquiries() {
               checked={data.alertsMe}
               disabled={alertsMe.isPending}
               onChange={(event) => alertsMe.mutate(event.target.checked)}
-              className="size-5 accent-[#1d1d1f]"
+              className="size-5 accent-ink"
             />
             새 문의가 오면 이 기기로 알림 받기 (첫 화면에서 알림을 켜둬야 와요)
           </label>
-          {data.inquiries.length === 0 && <p className="mt-2 text-sm text-[#6e6e73]">아직 문의가 없어요.</p>}
-          <ul className="divide-y divide-[#e8e8ed]">
+          {data.inquiries.length === 0 && <p className="mt-2 text-sm text-sub">아직 문의가 없어요.</p>}
+          <ul className="divide-y divide-line">
             {data.inquiries.map((inquiry) => (
               <li key={inquiry.id} className="py-5">
                 <Item inquiry={inquiry} />
@@ -65,13 +66,13 @@ function Item({ inquiry }: { inquiry: AdminInquiry }) {
     <article>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <h3 className="font-semibold">{KIND_LABEL[inquiry.kind]}</h3>
-        <time dateTime={inquiry.createdAt} className="shrink-0 text-[#6e6e73]">
+        <time dateTime={inquiry.createdAt} className="shrink-0 text-sub">
           {formatCheckedAt(inquiry.createdAt)}
         </time>
       </div>
       <p className="mt-2 break-words whitespace-pre-wrap">{inquiry.content}</p>
       {inquiry.hasPhoto && <Photo id={inquiry.id} />}
-      <p className="mt-2 text-sm break-words text-[#6e6e73]">
+      <p className="mt-2 text-sm break-words text-sub">
         지금 이 기기는 알림 {inquiry.alertsOn ? '켜짐' : '꺼짐'}, {inquiry.grade ? `${inquiry.grade}학년` : '학년 안 고름'}
         , 찜 {inquiry.favorites}개
         {inquiry.browser && (
@@ -98,22 +99,23 @@ function Item({ inquiry }: { inquiry: AdminInquiry }) {
           maxLength={1000}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          className="mt-1 w-full resize-y rounded-xl bg-[#f5f5f7] p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+          className="mt-1 w-full resize-y rounded-xl bg-paper p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ink"
         />
-        <button
+        <Button
           type="submit"
+          size="small"
           disabled={answer.isPending || text.trim() === '' || text.trim() === inquiry.answer}
-          className="mt-2 h-11 cursor-pointer rounded-full bg-[#1d1d1f] px-5 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40"
+          className="mt-2"
         >
           {inquiry.answer ? '고쳐서 다시 보내기' : '답변 보내기'}
-        </button>
+        </Button>
         {answer.data && (
-          <p role="status" className="mt-2 text-sm text-[#6e6e73]">
+          <p role="status" className="mt-2 text-sm text-sub">
             {answer.data.notified ? '답변했고 알림도 보냈어요.' : '답변했어요. 알림을 켜지 않은 기기라 화면에서만 볼 수 있어요.'}
           </p>
         )}
         {answer.error && (
-          <p role="alert" className="mt-2 text-sm text-[#b64400]">
+          <p role="alert" className="mt-2 text-sm text-warn">
             답변을 보내지 못했어요. 다시 눌러주세요.
           </p>
         )}

@@ -6,6 +6,7 @@ import { ADMIN_QUERY } from '../lib/adminQuery'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
 import { NoticeEditor } from './NoticeEditor'
 import { RetryMessage } from './RetryMessage'
+import { Button } from './ui/Button'
 
 const queryKey = ['admin', 'notices']
 const LINK_BUTTON = 'h-11 cursor-pointer text-sm font-medium underline underline-offset-4 disabled:cursor-default disabled:opacity-40'
@@ -32,8 +33,8 @@ export function AdminNotices() {
         <NoticeForm notice={editing} onClose={() => setEditing(undefined)} />
       ) : (
         <>
-          {notices?.length === 0 && <p className="text-sm text-[#6e6e73]">아직 공지가 없어요.</p>}
-          <ul className="divide-y divide-[#e8e8ed]">
+          {notices?.length === 0 && <p className="text-sm text-sub">아직 공지가 없어요.</p>}
+          <ul className="divide-y divide-line">
             {notices?.map((notice) => (
               <li key={notice.id} className="py-3">
                 <NoticeItem notice={notice} onEdit={() => setEditing(notice)} />
@@ -58,10 +59,10 @@ function NoticeItem({ notice, onEdit }: { notice: Announcement; onEdit: () => vo
     <>
       <p className="font-medium">{notice.title}</p>
       <div className="flex items-center gap-4">
-        <span className="mr-auto text-sm text-[#6e6e73]">{formatCheckedAt(notice.createdAt)}</span>
+        <span className="mr-auto text-sm text-sub">{formatCheckedAt(notice.createdAt)}</span>
         {isAsking ? (
           <>
-            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className={`${LINK_BUTTON} text-[#c40000]`}>
+            <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className={`${LINK_BUTTON} text-danger`}>
               정말 지우기
             </button>
             <button type="button" onClick={() => setIsAsking(false)} className={LINK_BUTTON}>
@@ -80,7 +81,7 @@ function NoticeItem({ notice, onEdit }: { notice: Announcement; onEdit: () => vo
         )}
       </div>
       {remove.error && (
-        <p role="alert" className="text-sm text-[#b64400]">
+        <p role="alert" className="text-sm text-warn">
           지우지 못했어요. 다시 눌러주세요.
         </p>
       )}
@@ -117,24 +118,20 @@ function NoticeForm({ notice, onClose }: { notice: Announcement | null; onClose:
         maxLength={100}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
-        className="mt-1 mb-3 h-12 w-full rounded-xl bg-[#f5f5f7] px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f]"
+        className="mt-1 mb-3 h-12 w-full rounded-xl bg-paper px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ink"
       />
       <NoticeEditor initialHtml={content.html} onChange={(html, isEmpty) => setContent({ html, isEmpty })} />
       <div className="mt-3 flex items-center gap-4">
-        <button
-          type="submit"
-          disabled={save.isPending || title.trim() === '' || content.isEmpty}
-          className="h-11 cursor-pointer rounded-full bg-[#1d1d1f] px-6 text-sm font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40"
-        >
+        <Button type="submit" disabled={save.isPending || title.trim() === '' || content.isEmpty}>
           {notice ? '고친 내용 올리기' : '공지 올리기'}
-        </button>
+        </Button>
         <button type="button" onClick={onClose} className={LINK_BUTTON}>
           그만두기
         </button>
       </div>
-      <p className="mt-2 text-sm text-[#6e6e73]">올리면 1분 안에 모두에게 보여요.</p>
+      <p className="mt-2 text-sm text-sub">올리면 1분 안에 모두에게 보여요.</p>
       {save.error && (
-        <p role="alert" className="mt-2 text-sm text-[#b64400]">
+        <p role="alert" className="mt-2 text-sm text-warn">
           올리지 못했어요. 쓴 글은 그대로 있으니 다시 눌러주세요.
         </p>
       )}
