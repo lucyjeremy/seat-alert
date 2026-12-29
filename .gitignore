@@ -34,3 +34,6 @@ storybook-static
 # 개인용 메모·설정
 CLAUDE.md
 .claude/settings.local.json
+
+# 나만 보는 문서 (학교에 보낼 글 같은 것)
+docs/private/

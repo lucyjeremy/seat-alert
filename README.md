@@ -11,7 +11,7 @@
 - `web`: 화면 (React, TypeScript, Vite)
 - `server`: 서버 (Java 26, Spring Boot. 내 컴퓨터에서는 H2, 배포한 서버에서는 MySQL)
 - `deploy`: 서버를 가상 컴퓨터에 올리는 파일
-- `docs`: 속도를 잰 기록 같은 문서
+- `docs`: [속도를 잰 기록](docs/performance.md), [2주마다 하는 일과 배포 전 점검표](docs/every-two-weeks.md), [릴리스 노트](docs/releases.md)
 - `tools/semester`: 새 학기로 바꾸는 도구 (Python)
 
 ## 실행
