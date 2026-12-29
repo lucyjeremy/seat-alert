@@ -119,11 +119,15 @@ test('고른 학년이 신청하는 날에만 알림을 보낸다고 보여준�
 test('관리자가 멈추면 사용자 화면에도 멈췄다고 나온다', async ({ page }) => {
   await page.goto('/admin')
   await page.getByLabel('관리자 열쇠').fill('wrong')
-  await page.getByRole('button', { name: '들어가기' }).click()
+  await page.getByRole('button', { name: '로그인' }).click()
   await expect(page.getByText('열쇠가 맞지 않아요.')).toBeVisible()
 
-  await page.getByLabel('관리자 열쇠').fill('e2e-admin-key')
-  await page.getByRole('button', { name: '들어가기' }).click()
+  await page.getByLabel('관리자 열쇠').fill('e2e-admin-key-for-tests')
+  await page.getByRole('button', { name: '로그인' }).click()
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+
+  // 새로고침해도 로그인이 남아 있다.
+  await page.reload()
   await page.getByRole('button', { name: '모든 알림 멈추기' }).click()
   await expect(page.getByText('모든 알림을 멈췄어요')).toBeVisible()
 
@@ -136,4 +140,9 @@ test('관리자가 멈추면 사용자 화면에도 멈췄다고 나온다', asy
   await user.reload()
   await expect(user.getByRole('heading', { name: '수강신청 기간' })).toBeVisible()
   await expect(user.getByText('지금은 모든 알림을 잠시 멈췄어요.')).toBeHidden()
+
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  await expect(page.getByLabel('관리자 열쇠')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('관리자 열쇠')).toBeVisible()
 })

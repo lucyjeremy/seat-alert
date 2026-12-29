@@ -35,7 +35,7 @@ cd server
 
 알림을 보내려면 `server/.env.example`을 `server/.env`로 복사하고 열쇠를 채웁니다. 열쇠가 없으면 알림만 꺼진 채로 켜집니다.
 
-잘못된 알림이 나가면 `/admin` 화면에서 모든 알림을 멈출 수 있습니다. `server/.env`의 `ADMIN_KEY`가 필요합니다.
+`/admin`은 관리자 화면입니다. `server/.env`의 `ADMIN_KEY`(20자 이상)로 로그인하면 여석을 마지막으로 확인한 시각, 실패한 횟수, 보낸 알림 수를 보고, 잘못된 알림이 나갈 때 모든 알림을 멈출 수 있습니다. 로그인은 2주 동안 유지되고, `ADMIN_KEY`를 바꾸면 모두 풀립니다.
 
 새 학기 수강신청 날짜는 `server/src/main/resources/db/migration`의 `V6__insert_2026_2_periods.sql`을 본떠 다음 번호의 파일을 새로 만들어 넣습니다.
 

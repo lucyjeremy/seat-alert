@@ -1,0 +1,95 @@
+export type AlertSwitch = {
+  stopped: boolean // true면 아무에게도 알림을 보내지 않는다
+  changedAt: string // 멈추거나 켠 시각
+}
+
+export type AdminDay = {
+  date: string // 한국 날짜. 예: '2026-12-30'
+  checks: number // 여석을 확인한 횟수
+  failedChecks: number // 그중 한 과목이라도 못 읽은 횟수
+  alertsSent: number
+  alertsFailed: number
+}
+
+export type AdminStatus = {
+  lastCheckedAt: string | null // 여석을 마지막으로 제대로 읽은 시각
+  watchedCourses: number // 누가 찜해서 지금 확인하는 과목 수
+  unknownCourses: number // 이어서 못 읽어 '지금 확인 안 됨'이 뜬 과목 수
+  late: boolean // 확인이 제때 돌지 않고 있으면 true
+  days: AdminDay[] // 오늘부터 거꾸로 7일
+}
+
+export class WrongKeyError extends Error {}
+export class LoginRequiredError extends Error {}
+
+// 관리자 기능을 쓸 때마다 보여주는 10분짜리 출입증. 화면을 닫으면 사라지게 변수에만 둔다.
+let accessToken: string | null = null
+let refreshing: Promise<void> | null = null
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`/api/admin${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+    },
+    signal: AbortSignal.timeout(10_000),
+  })
+}
+
+function checkOk(response: Response) {
+  if (!response.ok) throw new Error(`관리자 요청이 실패했어요 (${response.status})`)
+}
+
+// 브라우저에 남아 있는 로그인 쿠키로 출입증을 새로 받는다. 쿠키는 브라우저가 알아서 같이 보낸다.
+async function refresh() {
+  accessToken = null
+  const response = await send('/session/refresh', { method: 'POST' })
+  if (response.status === 401) throw new LoginRequiredError()
+  checkOk(response)
+  accessToken = (await response.json()).accessToken
+}
+
+// 여러 요청이 한꺼번에 출입증을 찾으면 하나만 받아서 같이 쓴다.
+function refreshOnce(): Promise<void> {
+  refreshing ??= refresh().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+// 출입증이 없거나 끝났으면 새로 받아서 한 번 더 보낸다.
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  if (!accessToken) await refreshOnce()
+  let response = await send(path, init)
+  if (response.status === 401) {
+    await refreshOnce()
+    response = await send(path, init)
+  }
+  checkOk(response)
+  return response
+}
+
+export async function login(key: string): Promise<void> {
+  const response = await send('/session', { method: 'POST', body: JSON.stringify({ key }) })
+  if (response.status === 401) throw new WrongKeyError()
+  checkOk(response)
+  accessToken = (await response.json()).accessToken
+}
+
+export async function logout(): Promise<void> {
+  accessToken = null
+  checkOk(await send('/session', { method: 'DELETE' }))
+}
+
+export async function fetchAlertSwitch(): Promise<AlertSwitch> {
+  return (await request('/alerts')).json()
+}
+
+export async function changeAlertSwitch(stopped: boolean): Promise<AlertSwitch> {
+  return (await request('/alerts', { method: 'PUT', body: JSON.stringify({ stopped }) })).json()
+}
+
+export async function fetchAdminStatus(): Promise<AdminStatus> {
+  return (await request('/status')).json()
+}

@@ -29,7 +29,7 @@ export default defineConfig({
         // 메모리 DB라서 시험에 쓴 데이터는 끝나면 사라진다.
         SPRING_DATASOURCE_URL:
           'jdbc:h2:mem:e2e;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1',
-        ADMIN_KEY: 'e2e-admin-key',
+        ADMIN_KEY: 'e2e-admin-key-for-tests',
       },
     },
     {
