@@ -3,6 +3,19 @@ import { addFavorite, fetchFavorites, removeFavorite } from '../api/favorites'
 
 const KEY = ['favorites']
 
+// 과목마다 마지막으로 보낸 요청
+const lastRequests = new Map<number, Promise<void>>()
+
+// 같은 과목을 빠르게 눌렀다 풀면 누른 순서대로 보내고, 다른 과목은 기다리지 않고 바로 보낸다.
+// 모두 한 줄로 세우면, 차례를 기다리던 찜은 화면을 떠날 때 보내지도 못하고 사라진다.
+function send(courseId: number, favorite: boolean): Promise<void> {
+  const save = () => (favorite ? addFavorite(courseId) : removeFavorite(courseId))
+  const previous = lastRequests.get(courseId)
+  const request = previous ? previous.then(save, save) : save()
+  lastRequests.set(courseId, request)
+  return request
+}
+
 type Change = {
   courseIds: number[]
   favorite: boolean // true면 찜하기, false면 찜 풀기
@@ -19,10 +32,7 @@ export function useFavorites() {
 
   const mutation = useMutation({
     mutationKey: KEY,
-    // 빠르게 눌렀다 풀어도 누른 순서대로 하나씩 보낸다.
-    scope: { id: 'favorites' },
-    mutationFn: ({ courseIds, favorite }: Change) =>
-      Promise.all(courseIds.map((id) => (favorite ? addFavorite(id) : removeFavorite(id)))),
+    mutationFn: ({ courseIds, favorite }: Change) => Promise.all(courseIds.map((id) => send(id, favorite))),
 
     // 답을 기다리지 않고 화면부터 바꾼다.
     onMutate: async (change) => {

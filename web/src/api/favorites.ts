@@ -1,6 +1,11 @@
 // 기기 번호는 쿠키에 들어 있어서 브라우저가 알아서 같이 보낸다.
 async function request(path: string, method: string): Promise<Response> {
-  const response = await fetch(`/api/favorites${path}`, { method, signal: AbortSignal.timeout(10_000) })
+  const response = await fetch(`/api/favorites${path}`, {
+    method,
+    signal: AbortSignal.timeout(10_000),
+    // 하트를 누르자마자 다른 화면으로 가도 브라우저가 요청을 취소하지 않게 한다.
+    keepalive: method !== 'GET',
+  })
   if (!response.ok) throw new Error(`찜 요청이 실패했어요 (${response.status})`)
   return response
 }

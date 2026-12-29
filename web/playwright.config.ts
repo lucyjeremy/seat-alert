@@ -21,6 +21,7 @@ export default defineConfig({
     {
       command: `${gradlew} -p ../server bootJar -q && java -jar ../server/build/libs/seat-alert-server-0.0.1-SNAPSHOT.jar --seat-alert.dev-tools=true`,
       url: 'http://127.0.0.1:8081/api/courses',
+      reuseExistingServer: !process.env.CI, // 시험용 서버를 이미 켜뒀으면 그걸 쓴다
       timeout: 180_000,
       env: {
         SERVER_PORT: '8081',
@@ -35,6 +36,7 @@ export default defineConfig({
       // 배포할 때와 같은 완성본으로 시험한다.
       command: 'npx vite build --logLevel warn && npx vite preview --port 5174',
       url: 'http://127.0.0.1:5174',
+      reuseExistingServer: !process.env.CI,
       env: { API_SERVER: 'http://127.0.0.1:8081' },
     },
   ],

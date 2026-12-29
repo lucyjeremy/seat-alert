@@ -28,10 +28,14 @@ test.afterEach(async ({ request }) => {
 
 test('찜하면 새로고침해도 남고, 다른 기기에는 안 보인다', async ({ page, browser }) => {
   await page.goto('/')
+  // 서버의 답이 늦을 때, 누르자마자 다른 화면으로 가도 저장돼야 한다.
+  await page.route(/\/api\/favorites\/\d+$/, async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.fulfill({ response }).catch(() => {}) // 이미 떠난 화면이면 답을 받을 곳이 없다
+  })
   await heart(page, '바닷가 철학', '001').click()
-  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
   await page.getByRole('button', { name: /다른 분반 \d+개도 찜하기/ }).click()
-
   await page.goto('/?favorite=1')
   await expect(heart(page, '바닷가 철학', '001')).toHaveAttribute('aria-pressed', 'true')
   await expect(heart(page, '바닷가 철학', '002')).toHaveAttribute('aria-pressed', 'true')

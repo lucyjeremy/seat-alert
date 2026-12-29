@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { makeCourse } from '../test/courses'
@@ -26,6 +26,25 @@ test('하트를 누르면 찜이 저장되고, 다른 분반도 한꺼번에 찜
   await userEvent.click(screen.getByRole('button', { name: '다른 분반 1개도 찜하기' }))
   await waitFor(() => expect(server.favorites).toEqual([1, 2]))
   expect(await heart('바닷가 철학 001분반 찜')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('빠르게 눌렀다 풀면 누른 순서대로 보내고, 다른 과목은 기다리지 않는다', async () => {
+  const server = startFakeServer({ courses })
+  renderPage(<CourseList />)
+  const first = await heart('달빛 글쓰기 001분반 찜')
+
+  // 답을 기다리지 않고 연달아 누른다.
+  fireEvent.click(first)
+  fireEvent.click(await heart('바닷가 철학 001분반 찜'))
+  fireEvent.click(first)
+
+  await waitFor(() => expect(server.requests.filter((request) => !request.startsWith('GET'))).toHaveLength(3))
+  expect(server.requests.filter((request) => request.endsWith('/1'))).toEqual([
+    'PUT /api/favorites/1',
+    'DELETE /api/favorites/1',
+  ])
+  await waitFor(() => expect(server.favorites).toEqual([3]))
+  expect(first).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('찜을 저장하지 못하면 하트를 되돌리고 알려준다', async () => {
