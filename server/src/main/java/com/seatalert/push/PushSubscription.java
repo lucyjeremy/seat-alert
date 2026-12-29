@@ -21,6 +21,13 @@ public class PushSubscription {
 	protected PushSubscription() {
 	}
 
+	PushSubscription(Long deviceId, String endpoint, String p256dh, String auth) {
+		this.deviceId = deviceId;
+		this.endpoint = endpoint;
+		this.p256dh = p256dh;
+		this.auth = auth;
+	}
+
 	public Long getId() {
 		return id;
 	}

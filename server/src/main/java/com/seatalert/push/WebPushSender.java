@@ -1,11 +1,16 @@
 package com.seatalert.push;
 
+import java.io.IOException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.security.GeneralSecurityException;
 import java.security.Security;
 import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.Semaphore;
 
 import org.apache.http.Header;
 import org.apache.http.client.methods.HttpPost;
@@ -30,6 +35,11 @@ class WebPushSender implements PushSender {
 	// 폰이 꺼져 있으면 이만큼만 기다렸다가 버린다. 한참 지난 자리 알림은 쓸모가 없다.
 	private static final int KEEP_SECONDS = 10 * 60;
 
+	// 한꺼번에 보내는 수. 1,000개를 한꺼번에 보냈더니 연결을 800개 넘게 만들다가 178개가 실패했다(docs/performance.md).
+	static final int MAX_AT_ONCE = 50;
+	private static final Duration RETRY_DELAY = Duration.ofSeconds(1);
+
+	private final Semaphore turns = new Semaphore(MAX_AT_ONCE); // 자리가 50개인 대기표
 	private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 	private final String publicKey;
 	private final PushService pushService; // 열쇠가 없으면 null
@@ -63,25 +73,54 @@ class WebPushSender implements PushSender {
 			return Result.FAILED;
 		}
 		try {
-			HttpResponse<String> response = httpClient.send(createRequest(subscription, message),
-					HttpResponse.BodyHandlers.ofString());
-			int status = response.statusCode();
-			if (status >= 200 && status < 300) {
-				return Result.SENT;
+			Optional<Result> result = trySend(subscription, message);
+			if (result.isEmpty()) {
+				Thread.sleep(RETRY_DELAY);
+				result = trySend(subscription, message);
 			}
-			if (status == 404 || status == 410) {
-				return Result.GONE;
-			}
-			log.warn("알림을 보내지 못했어요: {} {}", status, response.body());
-			return Result.FAILED;
+			return result.orElse(Result.FAILED);
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return Result.FAILED;
 		}
-		catch (Exception e) {
+	}
+
+	// 잠깐 막힌 것이라 다시 해볼 만하면 빈 값을 돌려준다.
+	private Optional<Result> trySend(PushSubscription subscription, PushMessage message) throws InterruptedException {
+		turns.acquire();
+		try {
+			HttpResponse<String> response = httpClient.send(createRequest(subscription, message),
+					HttpResponse.BodyHandlers.ofString());
+			int status = response.statusCode();
+			if (status >= 200 && status < 300) {
+				return Optional.of(Result.SENT);
+			}
+			if (status == 404 || status == 410) {
+				return Optional.of(Result.GONE);
+			}
+			log.warn("알림을 보내지 못했어요: {} {}", status, response.body());
+			// 429는 너무 많이 보냈다는 뜻, 500번대는 저쪽 서버가 잠깐 아픈 것이다. 나머지는 다시 보내도 똑같다.
+			return status == 429 || status >= 500 ? Optional.empty() : Optional.of(Result.FAILED);
+		}
+		catch (HttpTimeoutException e) {
+			// 답만 늦었을 수 있다. 다시 보내면 같은 알림이 두 번 갈 수 있어서 그만둔다.
+			log.warn("알림을 보냈는데 답이 없어요: {}", e.toString());
+			return e instanceof HttpConnectTimeoutException ? Optional.empty() : Optional.of(Result.FAILED);
+		}
+		catch (IOException e) {
 			log.warn("알림을 보내지 못했어요: {}", e.toString());
-			return Result.FAILED;
+			return Optional.empty();
+		}
+		catch (InterruptedException e) {
+			throw e;
+		}
+		catch (Exception e) {
+			log.warn("알림을 만들지 못했어요: {}", e.toString());
+			return Optional.of(Result.FAILED);
+		}
+		finally {
+			turns.release();
 		}
 	}
 

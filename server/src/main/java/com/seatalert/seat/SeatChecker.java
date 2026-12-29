@@ -11,7 +11,6 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.seatalert.course.Course;
@@ -21,7 +20,7 @@ import com.seatalert.push.SeatAlerter;
 import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStatRepository;
 
-// 누가 찜한 과목의 여석을 정해진 간격마다 확인한다.
+// 누가 찜한 과목의 여석을 확인한다. SeatCheckSchedule이 정해진 간격마다 부른다.
 @Component
 public class SeatChecker {
 
@@ -51,12 +50,6 @@ public class SeatChecker {
 		this.dailyStatRepository = dailyStatRepository;
 	}
 
-	// 앞의 확인이 끝나고 나서 간격만큼 쉰 다음 다시 한다. 실패했을 때도 이만큼 쉬었다 다시 읽는다.
-	@Scheduled(initialDelayString = "${seat-alert.check-interval}", fixedDelayString = "${seat-alert.check-interval}")
-	void checkOnSchedule() {
-		check();
-	}
-
 	// 0에서 늘어난 과목만 찾아서 알림을 보낸다.
 	// synchronized: 두 번이 겹쳐 돌면 같은 자리를 두 번 찾을 수 있어서 한 번에 하나만 돌게 한다.
 	public synchronized CheckResult check() {
@@ -78,6 +71,11 @@ public class SeatChecker {
 		}
 		lastRunAt = Instant.now();
 		return new CheckResult(openings, alerts.sent());
+	}
+
+	// 이번 차례는 다른 서버가 맡았다. 이 서버도 제때 돌고 있다는 것만 남긴다.
+	void skip() {
+		lastRunAt = Instant.now();
 	}
 
 	public Instant getLastRunAt() {

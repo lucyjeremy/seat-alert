@@ -26,10 +26,13 @@ class SeatRecorder {
 	// 여석이 바뀐 과목만 돌려준다.
 	@Transactional
 	public List<SeatChange> save(Map<Long, Integer> newSeats) {
+		if (newSeats.isEmpty()) {
+			return List.of();
+		}
 		Instant now = Instant.now();
 		List<SeatChange> changes = new ArrayList<>();
 
-		for (Course course : courseRepository.findAllById(newSeats.keySet())) {
+		for (Course course : courseRepository.findAllForUpdate(newSeats.keySet())) {
 			int before = course.getSeatsLeft();
 			int after = newSeats.get(course.getId());
 			course.updateSeats(after, now);
