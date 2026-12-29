@@ -3,6 +3,7 @@ import { fetchAlertSwitch, LoginRequiredError, logout } from '../api/admin'
 import { ADMIN_QUERY } from '../lib/adminQuery'
 import { AdminInquiries } from './AdminInquiries'
 import { AdminLogin } from './AdminLogin'
+import { AdminNotices } from './AdminNotices'
 import { AdminStatusSection } from './AdminStatusSection'
 import { AlertSwitchCard } from './AlertSwitchCard'
 import { Notice } from './Notice'
@@ -45,6 +46,7 @@ export function AdminPage() {
             <AlertSwitchCard state={alerts.data} />
           </AdminStatusSection>
           <AdminInquiries />
+          <AdminNotices />
         </>
       ) : alerts.isError ? (
         <Notice

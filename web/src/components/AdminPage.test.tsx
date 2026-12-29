@@ -52,6 +52,7 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
     const { Authorization } = (init?.headers ?? {}) as Record<string, string>
     if (Authorization !== `Bearer ${server.token}`) return new Response(null, { status: 401 })
     if (request === 'GET /status') return Response.json(status)
+    if (request === 'GET /notices') return Response.json([])
     if (request === 'GET /inquiries') {
       const waiting = server.inquiries.filter((inquiry) => !inquiry.answer).length
       return Response.json({ waiting, alertsMe: false, inquiries: server.inquiries })

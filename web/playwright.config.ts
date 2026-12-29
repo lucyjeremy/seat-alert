@@ -40,7 +40,7 @@ export default defineConfig({
       env: {
         API_SERVER: 'http://127.0.0.1:8081',
         // 없는 주소라서 진짜로 가지는 않는다. 무엇을 보내려 했는지는 테스트에서 가로채서 본다.
-        VITE_SENTRY_DSN: 'https://public@errors.example.test/1',
+        VITE_SENTRY_DSN: 'https://public@o1.ingest.us.sentry.io/1',
       },
     },
   ],

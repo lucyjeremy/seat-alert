@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import vercel from './vercel.json' with { type: 'json' }
 
 // 전체 흐름 테스트(e2e)는 다른 포트에 켠 서버를 쓴다.
 const SERVER = process.env.API_SERVER ?? 'http://127.0.0.1:8080'
@@ -21,8 +22,10 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     allowedHosts: ['.trycloudflare.com'],
+    // 배포했을 때와 같은 보안 설정으로 본다. 설정 때문에 화면이 깨지면 전체 흐름 테스트에서 먼저 알 수 있다.
+    headers: Object.fromEntries(vercel.headers[0].headers.map(({ key, value }) => [key, value])),
     // 밖에서도 볼 수 있으니 꼭 필요한 주소만 서버로 넘긴다. 개발용 주소(/api/dev)는 여기 없어서 막힌다.
     // 앞부분만 보고 허용하면 /api/courses/../dev 같은 주소로 돌아 들어올 수 있어서 끝까지 맞춰 본다.
-    proxy: { '^/api/(courses(/\\d+/seat-history)?|seats|inquiries(/\\d+/photo)?|device|favorites(/\\d+(/count)?)?|push/(public-key|subscription|test)|alert-schedule(/grade)?|admin/(alerts|status|session(/refresh)?|inquiries(/(alerts-me|\\d+/(photo|answer)))?))$': SERVER },
+    proxy: { '^/api/(courses(/\\d+/seat-history)?|seats|inquiries(/\\d+/photo)?|device|notices|favorites(/\\d+(/count)?)?|push/(public-key|subscription|test)|alert-schedule(/grade)?|admin/(alerts|status|session(/refresh)?|inquiries(/(alerts-me|\\d+/(photo|answer)))?|notices(/\\d+)?))$': SERVER },
   },
 })

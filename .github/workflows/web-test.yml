@@ -12,6 +12,9 @@ permissions:
 jobs:
   check:
     name: 타입 검사와 화면 테스트
+    env:
+      # 없는 주소다. 오류를 보내는 코드까지 넣어서, 배포할 때와 같은 크기로 재려고 넣는다.
+      VITE_SENTRY_DSN: https://public@o1.ingest.us.sentry.io/1
     runs-on: ubuntu-latest
     permissions:
       contents: read

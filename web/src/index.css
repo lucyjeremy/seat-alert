@@ -7,3 +7,36 @@ body {
     -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Malgun Gothic', sans-serif;
   word-break: keep-all;
 }
+
+/* 공지 내용. 에디터에서 쓰는 모습과 학생이 보는 모습이 같게 둘 다 이걸 쓴다. */
+.notice-body {
+  line-height: 1.7;
+
+  > * + * {
+    margin-top: 0.75em;
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  h3 {
+    font-weight: 600;
+  }
+  ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  blockquote {
+    border-left: 3px solid #d2d2d7;
+    padding-left: 1rem;
+    color: #6e6e73;
+  }
+}

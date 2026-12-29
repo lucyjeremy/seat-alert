@@ -149,7 +149,7 @@ test('관리자가 멈추면 사용자 화면에도 멈췄다고 나온다', asy
 
 test('화면에 오류가 나면 안내를 보여주고, 누구인지 알 수 있는 정보는 빼고 보낸다', async ({ page }) => {
   const reports: string[] = []
-  await page.route('https://errors.example.test/**', (route) => {
+  await page.route('https://*.sentry.io/**', (route) => {
     reports.push(route.request().postData() ?? '')
     return route.fulfill({ json: {} })
   })
@@ -211,4 +211,37 @@ test('사진을 붙여 문의하면 관리자가 보고 답변하고, 내 정보
   await page.goto('/inquiries')
   await expect(page.getByLabel('내용')).toBeVisible()
   await expect(page.getByText('확인했어요. 고칠게요.')).toBeHidden()
+})
+
+test('관리자가 꾸며 쓴 공지가 학생 화면에 그대로 나오고, 막힌 코드가 없다', async ({ page, browser }) => {
+  const blocked: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text())
+  })
+
+  await page.goto('/admin')
+  await page.getByLabel('관리자 열쇠').fill('e2e-admin-key-for-tests')
+  await page.getByRole('button', { name: '로그인' }).click()
+  await page.getByRole('button', { name: '새로 쓰기' }).click()
+  await page.getByLabel('제목').fill('2027년 1학기 준비 중')
+  const content = page.getByRole('textbox', { name: '공지 내용' })
+  await content.click()
+  await page.getByRole('button', { name: '굵게' }).click()
+  await page.keyboard.type('날짜가 나오면 알려드려요')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: '목록' }).click()
+  await page.keyboard.type('첫째')
+  await page.getByRole('button', { name: '공지 올리기' }).click()
+  await expect(page.getByRole('button', { name: '고치기' })).toBeVisible()
+
+  const student = await (await browser.newContext()).newPage()
+  await student.goto('/')
+  await student.getByRole('link', { name: /2027년 1학기 준비 중/ }).click()
+  await expect(student.locator('.notice-body strong').first()).toHaveText('날짜가 나오면 알려드려요')
+  await expect(student.locator('.notice-body li')).toHaveText('첫째')
+
+  await page.getByRole('button', { name: '지우기' }).click()
+  await page.getByRole('button', { name: '정말 지우기' }).click()
+  await expect(page.getByText('아직 공지가 없어요.')).toBeVisible()
+  expect(blocked).toEqual([])
 })

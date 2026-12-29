@@ -1,4 +1,5 @@
 import type { MyInquiry } from './inquiries'
+import type { Announcement } from './notices'
 
 export type AlertSwitch = {
   stopped: boolean // true면 아무에게도 알림을 보내지 않는다
@@ -124,4 +125,18 @@ export async function answerInquiry(id: number, answer: string): Promise<{ notif
 
 export async function setAlertsMe(on: boolean): Promise<void> {
   await request('/inquiries/alerts-me', { method: on ? 'PUT' : 'DELETE' })
+}
+
+export async function fetchAdminNotices(): Promise<Announcement[]> {
+  return (await request('/notices')).json()
+}
+
+// id가 없으면 새로 쓰고, 있으면 고친다.
+export async function saveNotice(id: number | null, title: string, content: string): Promise<void> {
+  const body = JSON.stringify({ title, content })
+  await (id === null ? request('/notices', { method: 'POST', body }) : request(`/notices/${id}`, { method: 'PUT', body }))
+}
+
+export async function removeNotice(id: number): Promise<void> {
+  await request(`/notices/${id}`, { method: 'DELETE' })
 }

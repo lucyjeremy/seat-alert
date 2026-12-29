@@ -1,6 +1,7 @@
 import { AlertSettings } from './components/AlertSettings'
 import { CourseList } from './components/CourseList'
 import { Footer } from './components/Footer'
+import { LatestNotice } from './components/LatestNotice'
 import { DevPanel } from './dev/DevPanel'
 
 function App() {
@@ -14,6 +15,7 @@ function App() {
         </a>
       </header>
 
+      <LatestNotice />
       <AlertSettings />
 
       {/* npm run dev로 켰을 때만 보인다. */}
