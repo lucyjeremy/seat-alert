@@ -3,7 +3,6 @@ package com.seatalert.inquiry;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -42,8 +41,7 @@ class InquiryPhotos {
 		return jdbcClient.sql("select inquiry_id from inquiry_photo where inquiry_id in (:ids)")
 				.param("ids", inquiryIds)
 				.query(Long.class)
-				.stream()
-				.collect(Collectors.toSet());
+				.set(); // stream()은 다 쓰고 직접 닫아야 DB 연결을 돌려준다. 여기서는 쓰지 않는다
 	}
 
 	// 파일 이름이나 브라우저가 알려준 종류는 믿지 않고, 파일 맨 앞의 글자를 직접 본다. 사진이 아니면 빈 값을 돌려준다.
