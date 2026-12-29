@@ -14,15 +14,27 @@ function normalize(text: string): string {
   return text.replace(/\s/g, '').toLowerCase().normalize('NFKD')
 }
 
+// 과목명과 교수 이름을 한 번 풀어둔 결과. 과목이 수천 개라서 글자를 칠 때마다 다시 풀면 느리다.
+const normalized = new Map<string, string>()
+
+function normalizeOnce(text: string): string {
+  let result = normalized.get(text)
+  if (result === undefined) {
+    result = normalize(text)
+    normalized.set(text, result)
+  }
+  return result
+}
+
 export function filterCourses(courses: Course[], filter: CourseFilter, favoriteIds: number[]): Course[] {
   const query = normalize(filter.query)
 
   return courses.filter((course) => {
     const matchesCategory = filter.category === '' || course.category === filter.category
-    const matchesQuery =
-      normalize(course.name).includes(query) || normalize(course.professor).includes(query)
     const matchesFavorite = !filter.favoritesOnly || favoriteIds.includes(course.id)
-    return matchesCategory && matchesQuery && matchesFavorite
+    const matchesQuery =
+      query === '' || normalizeOnce(course.name).includes(query) || normalizeOnce(course.professor).includes(query)
+    return matchesCategory && matchesFavorite && matchesQuery
   })
 }
 

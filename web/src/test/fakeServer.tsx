@@ -21,6 +21,18 @@ export function startFakeServer({ courses, favorites = [], history = [], failing
     server.requests.push(request)
     if (server.failing.has(request)) return new Response(null, { status: 500 })
     if (request === 'GET /api/courses') return Response.json(courses)
+    if (request === 'GET /api/seats') {
+      return Response.json(
+        courses
+          .filter((course) => course.seatsCheckedAt)
+          .map(({ id, seatsLeft, seatsCheckedAt, seatsUnknown }) => ({
+            courseId: id,
+            seatsLeft,
+            checkedAt: seatsCheckedAt,
+            unknown: seatsUnknown,
+          })),
+      )
+    }
     if (request === 'GET /api/favorites') return Response.json(server.favorites)
     if (/^GET \/api\/courses\/\d+\/seat-history$/.test(request)) return Response.json(history)
 

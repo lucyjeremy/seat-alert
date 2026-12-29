@@ -5,9 +5,12 @@ import java.time.Instant;
 import java.util.List;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.seatalert.cache.SharedCache;
 
 // 자리 기록 그래프에 쓰는 주소
 @RestController
@@ -29,13 +32,15 @@ class SeatHistoryController {
 
 	// 최근 일주일 동안 여석이 바뀐 기록을 옛날 것부터 보내준다.
 	@GetMapping("/api/courses/{courseId}/seat-history")
-	List<SeatRecord> list(@PathVariable Long courseId) {
-		return seatHistoryRepository
+	ResponseEntity<List<SeatRecord>> list(@PathVariable Long courseId) {
+		List<SeatRecord> records = seatHistoryRepository
 				.findByCourseIdAndChangedAtAfterOrderByChangedAtDescIdDesc(courseId, Instant.now().minus(PERIOD),
 						MAX_RECORDS)
 				.reversed().stream()
 				.map(history -> new SeatRecord(history.getChangedAt(), history.getSeatsBefore(),
 						history.getSeatsAfter()))
 				.toList();
+		// 알림을 받은 학생이 한꺼번에 이 화면을 열어도 DB는 5초에 한 번만 읽는다.
+		return SharedCache.ok(records, Duration.ZERO, Duration.ofSeconds(5));
 	}
 }

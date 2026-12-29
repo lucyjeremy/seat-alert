@@ -88,3 +88,40 @@ test('과목을 못 받으면 알려주고, 다시 누르면 불러온다', asyn
   await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
   expect(await screen.findAllByRole('article')).toHaveLength(3)
 })
+
+test('과목이 많으면 60개씩 보여준다', async () => {
+  const many = Array.from({ length: 130 }, (_, index) => makeCourse({ id: index + 1, code: `C${index}`, name: `과목 ${index}` }))
+  startFakeServer({ courses: many })
+  renderPage(<CourseList />)
+
+  expect(await screen.findAllByRole('article')).toHaveLength(60)
+  expect(screen.getByText('예시 과목 130개')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '더 보기 남은 70개' }))
+  await userEvent.click(screen.getByRole('button', { name: '더 보기 남은 10개' }))
+  expect(screen.getAllByRole('article')).toHaveLength(130)
+  expect(screen.queryByRole('button', { name: /더 보기/ })).not.toBeInTheDocument()
+})
+
+test('아무도 찜하지 않은 과목은 숫자 대신 확인 전이라고 하고, 찜하면 곧 확인한다고 한다', async () => {
+  startFakeServer({ courses: [makeCourse({ id: 1, seatsLeft: 7, seatsCheckedAt: null })] })
+  renderPage(<CourseList />)
+
+  expect(await screen.findByText('찜하면 여석을 확인해요')).toBeInTheDocument()
+  expect(screen.queryByText('7')).not.toBeInTheDocument()
+
+  await userEvent.click(await heart('달빛 글쓰기 001분반 찜'))
+  expect(await screen.findByText('1분 안에 확인해요')).toBeInTheDocument()
+})
+
+test('여석만 못 받으면 과목은 보여주고 알려준다', async () => {
+  const server = startFakeServer({ courses, failing: ['GET /api/seats'] })
+  renderPage(<CourseList />)
+
+  expect(await screen.findAllByRole('article')).toHaveLength(3)
+  expect(screen.getByText(/지금 여석을 확인하지 못했어요/)).toBeInTheDocument()
+
+  server.failing.clear()
+  await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+  expect(await screen.findAllByText('얼마 안 남음')).toHaveLength(3)
+})

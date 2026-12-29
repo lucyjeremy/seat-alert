@@ -23,6 +23,6 @@ export default defineConfig({
     allowedHosts: ['.trycloudflare.com'],
     // 밖에서도 볼 수 있으니 꼭 필요한 주소만 서버로 넘긴다. 개발용 주소(/api/dev)는 여기 없어서 막힌다.
     // 앞부분만 보고 허용하면 /api/courses/../dev 같은 주소로 돌아 들어올 수 있어서 끝까지 맞춰 본다.
-    proxy: { '^/api/(courses(/\\d+/seat-history)?|favorites(/\\d+(/count)?)?|push/(public-key|subscription|test)|alert-schedule(/grade)?|admin/(alerts|status|session(/refresh)?))$': SERVER },
+    proxy: { '^/api/(courses(/\\d+/seat-history)?|seats|favorites(/\\d+(/count)?)?|push/(public-key|subscription|test)|alert-schedule(/grade)?|admin/(alerts|status|session(/refresh)?))$': SERVER },
   },
 })

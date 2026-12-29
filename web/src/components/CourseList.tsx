@@ -81,7 +81,7 @@ export function CourseList() {
 
       <div className="mt-4 flex items-center justify-between gap-3 text-sm">
         <p role="status" className="text-[#6e6e73]">
-          예시 과목 {courses.length}개
+          예시 과목 {courses.length.toLocaleString()}개
         </p>
         <button
           type="button"

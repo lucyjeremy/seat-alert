@@ -1,9 +1,11 @@
 package com.seatalert.course;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,6 +36,17 @@ class CourseApiTest {
 				.andExpect(jsonPath("$[0].schedule").isNotEmpty())
 				.andExpect(jsonPath("$[0].credits").isNumber())
 				.andExpect(jsonPath("$[0].capacity").isNumber())
-				.andExpect(jsonPath("$[0].seatsLeft").isNumber());
+				.andExpect(jsonPath("$[0].seatsLeft").doesNotExist()) // 여석은 따로 보낸다
+				.andExpect(header().string("Cache-Control", containsString("max-age=600")))
+				.andExpect(header().string("CDN-Cache-Control", "max-age=600"));
+	}
+
+	@Test
+	void 사람마다_다른_답은_중간에서_갖고_있지_않게_한다() throws Exception {
+		for (String path : new String[] { "/api/favorites", "/api/alert-schedule", "/api/admin/status" }) {
+			mockMvc.perform(get(path))
+					.andExpect(header().string("Cache-Control", containsString("no-store")))
+					.andExpect(header().doesNotExist("CDN-Cache-Control"));
+		}
 	}
 }

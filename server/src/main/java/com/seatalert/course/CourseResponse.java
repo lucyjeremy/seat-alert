@@ -1,15 +1,13 @@
 package com.seatalert.course;
 
-import java.time.Instant;
-
-// 화면에 보내는 과목 모양. web/src/types/course.ts와 칸 이름이 같아야 한다.
-// seatsUnknown은 여석을 계속 못 읽고 있어서 seatsLeft를 믿을 수 없다는 뜻이다.
+// 화면에 보내는 과목 모양. 학기 중에 거의 안 바뀌는 것만 담는다. 자주 바뀌는 여석은 SeatController가 따로 보낸다.
+// web/src/api/courses.ts의 CourseInfo와 칸 이름이 같아야 한다.
 public record CourseResponse(Long id, String code, String section, String name, String category, String professor,
-		String schedule, int credits, int capacity, int seatsLeft, Instant seatsCheckedAt, boolean seatsUnknown) {
+		String schedule, int credits, int capacity) {
 
-	static CourseResponse from(Course course, boolean seatsUnknown) {
+	static CourseResponse from(Course course) {
 		return new CourseResponse(course.getId(), course.getCode(), course.getSection(), course.getName(),
 				course.getCategory(), course.getProfessor(), course.getSchedule(), course.getCredits(),
-				course.getCapacity(), course.getSeatsLeft(), course.getSeatsCheckedAt(), seatsUnknown);
+				course.getCapacity());
 	}
 }

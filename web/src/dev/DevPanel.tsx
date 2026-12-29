@@ -27,7 +27,7 @@ export function DevPanel() {
       setMessage('서버에 부탁하지 못했어요. 서버가 켜져 있는지 봐주세요.')
     }
     await queryClient.invalidateQueries({ queryKey: ['dev-seats'] })
-    await queryClient.invalidateQueries({ queryKey: ['courses'] })
+    await queryClient.invalidateQueries({ queryKey: ['seats'] })
     await queryClient.invalidateQueries({ queryKey: ['dev-clock'] })
     await queryClient.invalidateQueries({ queryKey: ['alert-schedule'] })
   }

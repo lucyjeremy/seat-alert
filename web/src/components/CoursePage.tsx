@@ -73,7 +73,7 @@ export function CoursePage({ courseId }: { courseId: number }) {
               <p className="mt-1 text-sm text-[#6e6e73]">{course.schedule}</p>
 
               <div className="mt-6">
-                <SeatCount course={course} />
+                <SeatCount course={course} isWatched={(favoriteCount ?? 0) > 0} />
               </div>
               {favoriteCount !== undefined && favoriteCount > 0 && (
                 <p className="mt-3 text-sm text-[#6e6e73]">

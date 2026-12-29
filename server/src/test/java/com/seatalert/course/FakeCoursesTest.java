@@ -8,11 +8,14 @@ import org.junit.jupiter.api.Test;
 
 class FakeCoursesTest {
 
-	private final List<Course> courses = FakeCourses.create(FakeCourses.MAX_COUNT, 1);
+	// 만들 수 있는 이름(64개)보다 훨씬 많이 만들어 본다.
+	private static final int COUNT = 1000;
+
+	private final List<Course> courses = FakeCourses.create(COUNT, 1);
 
 	@Test
 	void 과목번호와_분반이_겹치지_않는다() {
-		assertThat(courses).hasSize(FakeCourses.MAX_COUNT);
+		assertThat(courses).hasSize(COUNT);
 		assertThat(courses).extracting(course -> course.getCode() + "-" + course.getSection()).doesNotHaveDuplicates();
 	}
 

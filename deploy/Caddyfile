@@ -1,9 +1,9 @@
 # Caddy: https를 맡는 프로그램. 인증서를 알아서 받고, 끝나기 전에 알아서 새로 받는다.
 seat-alert-7k3m.eastasia.cloudapp.azure.com {
 	# 화면은 Vercel에 있으니 여기서는 /api만 우리 서버로 넘기고, 나머지는 없는 주소로 답한다.
+	# 중간에서 갖고 있어도 되는지는 서버가 답마다 정한다. 찜 목록처럼 사람마다 다른 것은 no-store로 나간다.
 	handle /api/* {
-		# 찜 목록은 사람마다 달라서 중간에 저장해 두면 안 된다.
-		header Cache-Control "no-store"
+		encode zstd gzip
 		reverse_proxy 127.0.0.1:8080
 	}
 	handle {

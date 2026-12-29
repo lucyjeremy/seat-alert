@@ -50,7 +50,7 @@ export function CourseCard({
       </div>
 
       <div className="mt-auto pt-6">
-        <SeatCount course={course} />
+        <SeatCount course={course} isWatched={isFavorite} />
       </div>
 
       <div className="absolute top-3 right-3">

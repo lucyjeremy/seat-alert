@@ -17,16 +17,16 @@ final class FakeCourses {
 	private static final String[] DAYS = { "월수", "화목", "수금" };
 	private static final String[] TIMES = { "09:00-10:15", "10:30-11:45", "13:30-14:45", "15:00-16:15" };
 
-	// 과목 이름은 주제와 분야를 붙여 만들어서, 이보다 많이 만들면 이름이 모자란다.
-	static final int MAX_COUNT = TOPICS.length * SUBJECTS.length;
+	// 주제와 분야를 붙여 만들 수 있는 이름의 수. 다 쓰면 뒤에 2, 3을 붙여서 또 쓴다.
+	private static final int NAMES = TOPICS.length * SUBJECTS.length;
 
 	private FakeCourses() {
 	}
 
 	// seed가 같으면 언제 만들어도 똑같은 과목이 나온다.
 	static List<Course> create(int count, long seed) {
-		if (count < 0 || count > MAX_COUNT) {
-			throw new IllegalArgumentException("가짜 과목 수는 0에서 " + MAX_COUNT + " 사이여야 해요: " + count);
+		if (count < 0) {
+			throw new IllegalArgumentException("가짜 과목 수는 0보다 작을 수 없어요: " + count);
 		}
 
 		Faker faker = new Faker(Locale.KOREAN, new Random(seed));
@@ -34,7 +34,9 @@ final class FakeCourses {
 		Set<String> usedNames = new HashSet<>();
 
 		while (courses.size() < count) {
-			String name = faker.selection().oneOf(TOPICS) + " " + faker.selection().oneOf(SUBJECTS);
+			int round = usedNames.size() / NAMES + 1;
+			String name = faker.selection().oneOf(TOPICS) + " " + faker.selection().oneOf(SUBJECTS)
+					+ (round > 1 ? " " + round : "");
 			if (!usedNames.add(name)) {
 				continue;
 			}

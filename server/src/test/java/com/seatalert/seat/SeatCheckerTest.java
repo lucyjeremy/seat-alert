@@ -3,6 +3,7 @@ package com.seatalert.seat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -201,10 +202,15 @@ class SeatCheckerTest {
 		seatChecker.check();
 		courseRepository.flush();
 
-		mockMvc.perform(get("/api/courses"))
+		mockMvc.perform(get("/api/seats"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == %d)].seatsCheckedAt".formatted(open.getId())).isNotEmpty())
-				.andExpect(jsonPath("$[?(@.id == %d)].seatsUnknown".formatted(open.getId())).value(false));
+				.andExpect(header().string("CDN-Cache-Control", "max-age=5"))
+				.andExpect(header().doesNotExist("Set-Cookie")) // 쿠키가 있으면 Vercel이 갖고 있지 않는다
+				.andExpect(jsonPath("$[?(@.courseId == %d)].seatsLeft".formatted(open.getId())).value(open.getSeatsLeft()))
+				.andExpect(jsonPath("$[?(@.courseId == %d)].checkedAt".formatted(open.getId())).isNotEmpty())
+				.andExpect(jsonPath("$[?(@.courseId == %d)].unknown".formatted(open.getId())).value(false))
+				// 확인한 적 없는 과목은 보내지 않는다. 처음 넣은 숫자를 지금 여석으로 착각하지 않게.
+				.andExpect(jsonPath("$[?(@.courseId == %d)]".formatted(notFavorite.getId())).isEmpty());
 	}
 
 	@Test

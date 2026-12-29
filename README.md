@@ -11,6 +11,7 @@
 - `web`: 화면 (React, TypeScript, Vite)
 - `server`: 서버 (Java 26, Spring Boot. 내 컴퓨터에서는 H2, 배포한 서버에서는 MySQL)
 - `deploy`: 서버를 가상 컴퓨터에 올리는 파일
+- `docs`: 속도를 잰 기록 같은 문서
 
 ## 실행
 
@@ -68,7 +69,7 @@ bash deploy/deploy.sh
 
 ## 오류 보기
 
-배포한 화면과 서버에서 난 오류는 [Sentry](https://sentry.io)에 모입니다. 화면은 Vercel의 `VITE_SENTRY_DSN`, 서버는 `.env`의 `SENTRY_DSN`에 보낼 주소를 넣고, 비어 있으면 아무것도 보내지 않습니다. 쿠키, 기기 번호, 알림 주소, 검색어, 인터넷 주소는 보내기 전에 뺍니다.
+배포한 화면과 서버에서 난 오류는 [Sentry](https://sentry.io)에 모입니다. 화면은 Vercel의 `VITE_SENTRY_DSN`, 서버는 `.env`의 `SENTRY_DSN`에 보낼 주소를 넣고, 비어 있으면 아무것도 보내지 않습니다. 쿠키, 기기 번호, 알림 주소, 검색어는 보내기 전에 빼고, 인터넷 주소와 접속한 위치는 Sentry가 저장하지 않게 했습니다.
 
 서버가 남긴 기록은 Git Bash에서 봅니다.
 
