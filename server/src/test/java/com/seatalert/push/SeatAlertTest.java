@@ -126,7 +126,9 @@ class SeatAlertTest {
 		results.put(PUSH + "gone", Result.GONE);
 		results.put(PUSH + "busy", Result.FAILED);
 
-		alerter.alert(List.of(opening()));
+		AlertResult result = alerter.alert(List.of(opening()));
+
+		assertThat(result).isEqualTo(new AlertResult(0, 1)); // 없어진 주소는 실패로 세지 않는다
 
 		assertThat(subscriptionRepository.findRecipients(course.getId()))
 				.extracting(recipient -> recipient.subscription().getEndpoint()).containsExactly(PUSH + "busy");
@@ -137,7 +139,7 @@ class SeatAlertTest {
 		turnOn(myPhone, "crash");
 		turnOn(otherPhone, "fine");
 
-		alerter.alert(List.of(opening()));
+		assertThat(alerter.alert(List.of(opening()))).isEqualTo(new AlertResult(1, 1));
 
 		assertThat(sentTo).containsExactly(PUSH + "fine");
 	}
@@ -213,7 +215,7 @@ class SeatAlertTest {
 			changeGrade(myPhone, String.valueOf(grade)).andExpect(status().isNoContent());
 		}
 
-		int sent = alerterAt(now).alert(List.of(opening()));
+		int sent = alerterAt(now).alert(List.of(opening())).sent();
 
 		assertThat(sent).isEqualTo(expected ? 1 : 0);
 		assertThat(sentTo).hasSize(expected ? 1 : 0);
@@ -225,12 +227,12 @@ class SeatAlertTest {
 		turnOn(otherPhone, "other");
 
 		alertSwitchRepository.get().change(true, Instant.now());
-		assertThat(alerter.alert(List.of(opening()))).isZero();
+		assertThat(alerter.alert(List.of(opening())).sent()).isZero();
 		assertThat(sentTo).isEmpty();
 
 		alertSwitchRepository.get().change(false, Instant.now());
-		assertThat(alerter.alert(List.of())).isZero(); // 멈춘 동안 난 자리를 뒤늦게 보내지 않는다
-		assertThat(alerter.alert(List.of(opening()))).isEqualTo(2);
+		assertThat(alerter.alert(List.of()).sent()).isZero(); // 멈춘 동안 난 자리를 뒤늦게 보내지 않는다
+		assertThat(alerter.alert(List.of(opening())).sent()).isEqualTo(2);
 	}
 
 	@Test

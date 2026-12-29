@@ -1,5 +1,7 @@
 package com.seatalert.seat;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +16,10 @@ import org.springframework.stereotype.Component;
 
 import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
+import com.seatalert.push.AlertResult;
 import com.seatalert.push.SeatAlerter;
+import com.seatalert.registration.ClockConfig;
+import com.seatalert.stats.DailyStatRepository;
 
 // 누가 찜한 과목의 여석을 정해진 간격마다 확인한다.
 @Component
@@ -29,16 +34,21 @@ public class SeatChecker {
 	private final SeatSource seatSource;
 	private final SeatRecorder seatRecorder;
 	private final SeatAlerter seatAlerter;
+	private final DailyStatRepository dailyStatRepository;
 
 	// 과목 id별로 이어서 실패한 횟수
 	private final Map<Long, Integer> failures = new ConcurrentHashMap<>();
 
+	// 확인이 마지막으로 끝까지 돈 시각. 서버를 켠 때부터 센다.
+	private volatile Instant lastRunAt = Instant.now();
+
 	SeatChecker(CourseRepository courseRepository, SeatSource seatSource, SeatRecorder seatRecorder,
-			SeatAlerter seatAlerter) {
+			SeatAlerter seatAlerter, DailyStatRepository dailyStatRepository) {
 		this.courseRepository = courseRepository;
 		this.seatSource = seatSource;
 		this.seatRecorder = seatRecorder;
 		this.seatAlerter = seatAlerter;
+		this.dailyStatRepository = dailyStatRepository;
 	}
 
 	// 앞의 확인이 끝나고 나서 간격만큼 쉰 다음 다시 한다. 실패했을 때도 이만큼 쉬었다 다시 읽는다.
@@ -58,11 +68,28 @@ public class SeatChecker {
 		for (SeatChange opening : openings) {
 			log.info("자리가 났어요: {} {}분반, 0 -> {}", opening.courseName(), opening.section(), opening.after());
 		}
-		return new CheckResult(openings, seatAlerter.alert(openings));
+		AlertResult alerts = seatAlerter.alert(openings);
+
+		// 찜한 과목이 없으면 읽은 것도 없으니 세지 않는다.
+		if (!courses.isEmpty()) {
+			boolean failed = courses.stream().anyMatch(course -> !seats.containsKey(course.getId()));
+			dailyStatRepository.addCheck(LocalDate.now(ClockConfig.KOREA), failed ? 1 : 0, alerts.sent(),
+					alerts.failed());
+		}
+		lastRunAt = Instant.now();
+		return new CheckResult(openings, alerts.sent());
+	}
+
+	public Instant getLastRunAt() {
+		return lastRunAt;
 	}
 
 	public boolean isUnknown(Long courseId) {
 		return failures.getOrDefault(courseId, 0) >= FAILURES_BEFORE_UNKNOWN;
+	}
+
+	public int countUnknown() {
+		return (int) failures.values().stream().filter(count -> count >= FAILURES_BEFORE_UNKNOWN).count();
 	}
 
 	// 제대로 읽은 것만 돌려준다. 못 읽은 과목은 여석을 건드리지 않게 결과에서 빠진다.

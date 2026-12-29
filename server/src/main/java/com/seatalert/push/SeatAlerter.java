@@ -48,15 +48,15 @@ public class SeatAlerter {
 		this.clock = clock;
 	}
 
-	// openings에는 0에서 늘어난 과목만 들어온다. 보낸 알림 수를 돌려준다.
-	public int alert(List<SeatChange> openings) {
+	// openings에는 0에서 늘어난 과목만 들어온다.
+	public AlertResult alert(List<SeatChange> openings) {
 		if (openings.isEmpty()) {
-			return 0;
+			return AlertResult.NONE;
 		}
 		// 멈춘 동안 난 자리는 다시 켜도 나중에 몰아서 보내지 않는다.
 		if (alertSwitchRepository.get().isStopped()) {
 			log.warn("알림이 멈춰 있어서 자리 난 과목 {}개를 알리지 않았어요", openings.size());
-			return 0;
+			return AlertResult.NONE;
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
 		List<RegistrationPeriod> periods = periodRepository.findByEndsAtAfterOrderByStartsAt(now);
@@ -97,7 +97,7 @@ public class SeatAlerter {
 			}
 		}
 		log.info("알림: 보냄 {}, 없어진 주소 {}, 실패 {}, 신청할 수 없는 날이라 안 보냄 {}", sent, gone, failed, notTheirDay);
-		return sent;
+		return new AlertResult(sent, failed);
 	}
 
 	private Result resultOf(Delivery delivery) {

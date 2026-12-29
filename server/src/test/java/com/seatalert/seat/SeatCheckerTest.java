@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,8 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
+import com.seatalert.favorite.FavoriteRepository;
 import com.seatalert.favorite.FavoriteService;
 import com.seatalert.push.SeatAlerter;
+import com.seatalert.registration.ClockConfig;
+import com.seatalert.stats.DailyStat;
+import com.seatalert.stats.DailyStatRepository;
 
 // @Transactional: 테스트가 끝나면 바뀐 데이터를 원래대로 돌린다.
 @SpringBootTest
@@ -53,6 +59,12 @@ class SeatCheckerTest {
 
 	@Autowired
 	private FavoriteService favoriteService;
+
+	@Autowired
+	private FavoriteRepository favoriteRepository;
+
+	@Autowired
+	private DailyStatRepository dailyStatRepository;
 
 	private Course full; // 여석이 0인, 찜한 과목
 	private Course open; // 자리가 있는, 찜한 과목
@@ -147,7 +159,7 @@ class SeatCheckerTest {
 	void 일부만_읽었거나_이상한_숫자가_오면_그_과목만_실패로_본다() {
 		int seatsBefore = open.getSeatsLeft();
 		SeatChecker checker = new SeatChecker(courseRepository, courses -> Map.of(full.getId(), 1, open.getId(), -1),
-				seatRecorder, seatAlerter);
+				seatRecorder, seatAlerter, dailyStatRepository);
 
 		for (int i = 0; i < SeatChecker.FAILURES_BEFORE_UNKNOWN; i++) {
 			checker.check();
@@ -157,6 +169,31 @@ class SeatCheckerTest {
 		assertThat(checker.isUnknown(full.getId())).isFalse();
 		assertThat(open.getSeatsLeft()).isEqualTo(seatsBefore);
 		assertThat(checker.isUnknown(open.getId())).isTrue();
+	}
+
+	@Test
+	void 확인한_횟수와_실패한_횟수를_그날_줄에_더한다() {
+		SeatChecker partlyFailing = new SeatChecker(courseRepository, courses -> Map.of(full.getId(), 0), seatRecorder,
+				seatAlerter, dailyStatRepository);
+		seatChecker.check();
+		fakeSeatSource.setFailing(true);
+		seatChecker.check(); // 아예 못 읽음
+		partlyFailing.check(); // 한 과목만 못 읽음
+
+		DailyStat today = dailyStatRepository.findById(LocalDate.now(ClockConfig.KOREA)).orElseThrow();
+		assertThat(today.getChecks()).isEqualTo(3);
+		assertThat(today.getFailedChecks()).isEqualTo(2);
+		assertThat(today.getAlertsSent()).isZero();
+	}
+
+	@Test
+	void 찜한_과목이_없으면_세지_않지만_확인이_돌았다는_건_남긴다() {
+		favoriteRepository.deleteAllInBatch();
+		Instant before = Instant.now();
+		seatChecker.check();
+
+		assertThat(dailyStatRepository.count()).isZero();
+		assertThat(seatChecker.getLastRunAt()).isAfterOrEqualTo(before);
 	}
 
 	@Test

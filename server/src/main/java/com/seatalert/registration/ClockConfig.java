@@ -9,9 +9,9 @@ import org.springframework.context.annotation.Configuration;
 
 // 서버가 어느 나라에 있어도 수강신청 날짜는 한국 시각으로 따진다.
 @Configuration
-class ClockConfig {
+public class ClockConfig {
 
-	static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+	public static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
 	@Bean
 	@ConditionalOnProperty(name = "seat-alert.dev-tools", havingValue = "false", matchIfMissing = true)
