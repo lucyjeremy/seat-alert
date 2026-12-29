@@ -43,10 +43,23 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testRuntimeOnly 'org.testcontainers:testcontainers-mysql' // testMysql에서 진짜 MySQL을 켤 때 쓴다
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// 같은 테스트를 진짜 MySQL로 돌린다. Testcontainers가 Docker로 MySQL을 켰다가 끝나면 지운다.
+// Docker가 있어야 해서 보통은 깃허브에서만 돌린다: ./gradlew testMysql
+tasks.register('testMysql', Test) {
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform()
+	environment 'SPRING_DATASOURCE_URL', 'jdbc:tc:mysql:8.4:///seatalert?TC_DAEMON=true'
+	environment 'SPRING_DATASOURCE_USERNAME', 'test'
+	environment 'SPRING_DATASOURCE_PASSWORD', 'test'
 }
 
 jacoco {
@@ -54,6 +67,8 @@ jacoco {
 }
 
 tasks.named('jacocoTestReport') {
+	// test와 testMysql 중에 돌린 것의 결과를 읽는다.
+	executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')) { include '*.exec' })
 	reports {
 		csv.required = true // 깃허브에서 PR 댓글을 만들 때 읽는다
 	}

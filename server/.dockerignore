@@ -1,0 +1,5 @@
+# 상자를 만들 때 넣지 않을 것
+.env
+.gradle
+build
+data

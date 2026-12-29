@@ -33,7 +33,13 @@ cd server
 ./gradlew bootRun
 ```
 
-찜은 `server/data` 폴더의 DB 파일에 저장됩니다. 이 폴더는 깃허브에 올리지 않습니다.
+Docker가 있으면 배포한 서버와 같은 MySQL까지 한 번에 켤 수 있습니다. 이때는 `./gradlew bootRun` 대신 이 명령만 씁니다.
+
+```bash
+docker compose up --build
+```
+
+Docker를 쓰지 않으면 찜은 `server/data` 폴더의 DB 파일에 저장됩니다. 이 폴더는 깃허브에 올리지 않습니다.
 
 알림을 보내려면 `server/.env.example`을 `server/.env`로 복사하고 열쇠를 채웁니다. 열쇠가 없으면 알림만 꺼진 채로 켜집니다.
 
@@ -47,7 +53,8 @@ cd server
 
 ```bash
 cd server
-./gradlew test    # 서버 규칙
+./gradlew test        # 서버 규칙
+./gradlew testMysql   # 같은 테스트를 진짜 MySQL로 (Docker가 있어야 함)
 ```
 
 ```bash

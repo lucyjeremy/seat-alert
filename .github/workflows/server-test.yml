@@ -16,31 +16,9 @@ jobs:
       contents: read
       pull-requests: write # 댓글을 달 때 쓴다
     timeout-minutes: 15
-
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: seatalert
-          MYSQL_ROOT_PASSWORD: test # 테스트가 끝나면 통째로 사라지는 DB라서 비밀이 아니다
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
-
-    env:
-      # 테스트 설정에 적힌 메모리 DB 대신 위의 MySQL을 쓰게 한다.
-      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/seatalert?useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: test
-
     defaults:
       run:
         working-directory: server
-
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -49,8 +27,9 @@ jobs:
           java-version: 26
       - uses: gradle/actions/setup-gradle@v6
 
+      # Testcontainers가 MySQL을 켜고, 끝나면 지운다.
       - name: 테스트
-        run: ./gradlew test jacocoTestReport --console=plain
+        run: ./gradlew testMysql jacocoTestReport --console=plain
 
       - name: 테스트가 확인한 코드의 비율을 댓글로 달기
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -64,24 +43,39 @@ jobs:
           python3 .github/scripts/coverage.py server/build/reports/jacoco/test/jacocoTestReport.csv | tee coverage.md
           bash .github/scripts/comment.sh coverage coverage.md
 
-      - name: 정말 MySQL을 썼는지 확인
-        run: |
-          mysql -h 127.0.0.1 -uroot -ptest seatalert --table -e "
-            select version();
-            select version, description, success from flyway_schema_history;
-            select count(*) as courses from course;"
-          test "$(mysql -h 127.0.0.1 -uroot -ptest seatalert -N -e 'select count(*) from course')" -eq 40
+      - name: 실패하면 자세한 결과 남기기
+        if: failure()
+        run: cat build/test-results/testMysql/*.xml | grep -A 15 -E '<failure|<error' | head -200
 
-      # 위에서 서버가 만들어 둔 표를 그대로 쓴다. 표의 모양이 바뀌어서 도구가 안 맞게 되면 여기서 알 수 있다.
+  compose:
+    name: Docker로 켜기와 학기 바꾸기 도구
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # MySQL과 서버가 모두 제대로 답할 때까지 기다린다.
+      - run: docker compose up --build --detach --wait
+
+      - name: 서버가 정말 MySQL에 표와 과목을 만들었는지 확인
+        run: |
+          docker compose exec -T mysql mysql -useatalert -plocal-only seatalert --table -e "
+            select version();
+            select version, description, success from flyway_schema_history;"
+          test "$(docker compose exec -T mysql mysql -useatalert -plocal-only seatalert -N -e 'select count(*) from course')" -eq 40
+          curl -fsS http://127.0.0.1:8080/api/dev/seats > /dev/null # 개발용 주소도 열려 있어야 한다
+
+      # 서버가 만들어 둔 표를 그대로 쓴다. 표의 모양이 바뀌어서 도구가 안 맞게 되면 여기서 알 수 있다.
       - name: 학기 바꾸기 도구를 진짜 MySQL로 시험
         working-directory: tools/semester
         env:
-          SEMESTER_TEST_DB: mysql+pymysql://root:test@127.0.0.1:3306/seatalert?charset=utf8mb4
+          SEMESTER_TEST_DB: mysql+pymysql://seatalert:local-only@127.0.0.1:3306/seatalert?charset=utf8mb4
         run: |
+          docker compose stop server
           python3 -m venv .venv
           .venv/bin/pip install --quiet -r requirements.txt
           .venv/bin/python -m unittest
 
-      - name: 실패하면 자세한 결과 남기기
+      - name: 실패하면 기록 남기기
         if: failure()
-        run: cat build/test-results/test/*.xml | grep -A 15 -E '<failure|<error' | head -200
+        run: docker compose logs --tail 100
