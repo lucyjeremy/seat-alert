@@ -1,10 +1,12 @@
 package com.seatalert.seat;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,11 +32,14 @@ class DevSeatController {
 	private final CourseRepository courseRepository;
 	private final FakeSeatSource fakeSeatSource;
 	private final SeatChecker seatChecker;
+	private final SeatHistoryRepository seatHistoryRepository;
 
-	DevSeatController(CourseRepository courseRepository, FakeSeatSource fakeSeatSource, SeatChecker seatChecker) {
+	DevSeatController(CourseRepository courseRepository, FakeSeatSource fakeSeatSource, SeatChecker seatChecker,
+			SeatHistoryRepository seatHistoryRepository) {
 		this.courseRepository = courseRepository;
 		this.fakeSeatSource = fakeSeatSource;
 		this.seatChecker = seatChecker;
+		this.seatHistoryRepository = seatHistoryRepository;
 	}
 
 	@GetMapping
@@ -57,6 +62,18 @@ class DevSeatController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void setFailing(@RequestParam boolean value) {
 		fakeSeatSource.setFailing(value);
+	}
+
+	// 이 과목의 기록을 일주일 치 가짜 기록으로 바꾼다.
+	@PostMapping("/{courseId}/fake-history")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Transactional
+	void createFakeHistory(@PathVariable Long courseId) {
+		Course course = courseRepository.findById(courseId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 과목이에요"));
+		seatHistoryRepository.deleteByCourseId(courseId);
+		seatHistoryRepository
+				.saveAll(FakeSeatHistory.create(courseId, course.getSeatsLeft(), Instant.now(), courseId));
 	}
 
 	// 1분을 기다리지 않고 바로 확인한다.

@@ -29,4 +29,16 @@ public class SeatHistory {
 		this.seatsAfter = seatsAfter;
 		this.changedAt = changedAt;
 	}
+
+	public int getSeatsBefore() {
+		return seatsBefore;
+	}
+
+	public int getSeatsAfter() {
+		return seatsAfter;
+	}
+
+	public Instant getChangedAt() {
+		return changedAt;
+	}
 }
