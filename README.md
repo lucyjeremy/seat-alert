@@ -65,3 +65,14 @@ bash deploy/deploy.sh
 ```
 
 가상 컴퓨터를 새로 만들었을 때만 `deploy/setup.sh`를 그 컴퓨터에서 한 번 실행하고, `/opt/seat-alert/.env`를 `server/.env.example`을 보고 채운 다음, DB 비밀번호를 `sudo set-db-password`로 넣습니다.
+
+## 오류 보기
+
+배포한 화면과 서버에서 난 오류는 [Sentry](https://sentry.io)에 모입니다. 화면은 Vercel의 `VITE_SENTRY_DSN`, 서버는 `.env`의 `SENTRY_DSN`에 보낼 주소를 넣고, 비어 있으면 아무것도 보내지 않습니다. 쿠키, 기기 번호, 알림 주소, 검색어, 인터넷 주소는 보내기 전에 뺍니다.
+
+서버가 남긴 기록은 Git Bash에서 봅니다.
+
+```bash
+bash deploy/logs.sh       # 최근 하루의 경고와 오류
+bash deploy/logs.sh all   # 최근 200줄 모두
+```

@@ -2,9 +2,7 @@
 # 내 컴퓨터의 Git Bash에서 실행한다. 서버를 새로 만들어서 가상 컴퓨터에 올리고 다시 켠다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SERVER=azureuser@seat-alert-7k3m.eastasia.cloudapp.azure.com
-# 핫스팟은 조용한 연결을 끊는다. 15초마다 신호를 보내서 살려둔다.
-SSH_OPTIONS=(-i ~/.ssh/seat-alert -o ServerAliveInterval=15)
+source deploy/connection.sh
 
 ./server/gradlew -p server clean bootJar --console=plain
 scp "${SSH_OPTIONS[@]}" server/build/libs/seat-alert-server-*-SNAPSHOT.jar "$SERVER:seat-alert.jar"
