@@ -146,3 +146,34 @@ test('관리자가 멈추면 사용자 화면에도 멈췄다고 나온다', asy
   await page.reload()
   await expect(page.getByLabel('관리자 열쇠')).toBeVisible()
 })
+
+test('화면에 오류가 나면 안내를 보여주고, 누구인지 알 수 있는 정보는 빼고 보낸다', async ({ page }) => {
+  const reports: string[] = []
+  await page.route('https://errors.example.test/**', (route) => {
+    reports.push(route.request().postData() ?? '')
+    return route.fulfill({ json: {} })
+  })
+
+  // 오류가 없으면 아무것도 보내지 않는다.
+  await page.goto('/?q=비밀검색어')
+  await expect(page.getByRole('heading', { name: '여석 알림' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(reports).toHaveLength(0)
+
+  // 서버가 엉뚱한 답을 주면 화면이 깨진다.
+  await page.route('**/api/courses', (route) => route.fulfill({ json: [{ id: 1 }] }))
+  await page.goto('/?q=비밀검색어')
+  await expect(page.getByText('화면에 문제가 생겼어요')).toBeVisible()
+  await expect.poll(() => reports.length).toBe(1)
+  await page.waitForLoadState('networkidle')
+  expect(reports).toHaveLength(1) // 같은 오류를 두 번 보내지 않는다
+
+  const event = JSON.parse(reports[0].split('\n')[2])
+  expect(event.exception.values.at(-1).type).toBe('TypeError') // 맨 뒤가 처음 난 오류다
+  expect(event.request).toEqual({ url: 'http://127.0.0.1:5174/', headers: { 'User-Agent': expect.any(String) } })
+  expect(event.user).toBeUndefined()
+  expect(event.breadcrumbs).toBeUndefined()
+  expect(event.sdk.settings.infer_ip).toBe('never') // Sentry가 접속한 주소를 보고 적어두지 않게
+  expect(reports[0]).not.toContain('비밀검색어')
+  expect(reports[0]).not.toContain(encodeURIComponent('비밀검색어'))
+})

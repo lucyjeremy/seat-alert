@@ -8,6 +8,9 @@ const SERVER = process.env.API_SERVER ?? 'http://127.0.0.1:8080'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // 배포한 코드는 한 줄로 줄어들어 있어서, 원래 코드의 몇 번째 줄인지 알려주는 지도(소스맵)를 같이 올린다.
+  // 코드는 이미 깃허브에 공개돼 있다.
+  build: { sourcemap: true },
   server: {
     // 화면이 /api로 시작하는 주소를 부르면 서버(8080)로 넘겨준다.
     proxy: { '/api': SERVER },

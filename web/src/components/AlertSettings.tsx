@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { sendTestAlert } from '../api/push'
+import { reportError } from '../lib/errorReporting'
 import { isIos, loadAlertStatus, turnOffAlerts, turnOnAlerts } from '../lib/pushAlerts'
 import type { AlertStatus } from '../lib/pushAlerts'
 import { AlertSchedule } from './AlertSchedule'
@@ -67,6 +68,9 @@ export function AlertSettings() {
     onSuccess: (next) => {
       queryClient.setQueryData(KEY, next)
       test.reset()
+    },
+    onError: (error) => {
+      if (!NO_PUSH_SERVICE.includes(error.name)) reportError(error)
     },
   })
 
