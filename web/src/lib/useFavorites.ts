@@ -57,3 +57,5 @@ export function useFavorites() {
     clearSaveError: mutation.reset,
   }
 }
+
+export type Favorites = ReturnType<typeof useFavorites>

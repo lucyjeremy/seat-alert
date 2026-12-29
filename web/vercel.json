@@ -6,6 +6,7 @@
       "destination": "https://seat-alert-7k3m.eastasia.cloudapp.azure.com/api/:path*"
     },
     { "source": "/admin", "destination": "/index.html" },
+    { "source": "/free-time", "destination": "/index.html" },
     { "source": "/courses/:id(\\d+)", "destination": "/index.html" }
   ]
 }

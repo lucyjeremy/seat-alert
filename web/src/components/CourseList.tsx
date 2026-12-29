@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { EMPTY_FILTER, filterCourses, readFilter, writeFilter } from '../lib/courseFilter'
 import { useCourses } from '../lib/useCourses'
 import { useFavorites } from '../lib/useFavorites'
-import type { Course } from '../types/course'
-import { CourseCard } from './CourseCard'
+import { CourseGrid } from './CourseGrid'
 import { CourseListSkeleton } from './CourseListSkeleton'
 import { CourseSearch } from './CourseSearch'
+import { FavoriteSaveError } from './FavoriteSaveError'
 import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
 
@@ -59,13 +59,6 @@ export function CourseList() {
   const courses = filterCourses(allCourses, activeFilter, favoriteIds)
   const hasNoFavorites = activeFilter.favoritesOnly && favoriteIds.length === 0
 
-  // 같은 과목(과목번호가 같은 것)에서 아직 찜하지 않은 다른 분반
-  function findOtherSections(course: Course): number[] {
-    return allCourses!
-      .filter((other) => other.code === course.code && other.id !== course.id && !favoriteIds.includes(other.id))
-      .map((other) => other.id)
-  }
-
   return (
     <>
       <CourseSearch filter={activeFilter} categories={categories} onChange={setFilter} />
@@ -102,26 +95,7 @@ export function CourseList() {
         </button>
       </div>
 
-      {courses.length > 0 && (
-        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => {
-            const isFavorite = favoriteIds.includes(course.id)
-            const otherSections = findOtherSections(course)
-            return (
-              <li key={course.id}>
-                <CourseCard
-                  course={course}
-                  isFavorite={isFavorite}
-                  canFavorite={favorites.favoriteIds !== undefined}
-                  otherSectionCount={otherSections.length}
-                  onToggleFavorite={() => favorites.change({ courseIds: [course.id], favorite: !isFavorite })}
-                  onFavoriteOtherSections={() => favorites.change({ courseIds: otherSections, favorite: true })}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <CourseGrid courses={courses} allCourses={allCourses} favorites={favorites} />
 
       {/* 찜 목록을 못 받았을 때는 '찜이 없다'고 말하지 않는다. 위에서 못 받았다고 알려준다. */}
       {courses.length === 0 && !(hasNoFavorites && favorites.isLoadFailed) && (
@@ -135,21 +109,7 @@ export function CourseList() {
         />
       )}
 
-      {favorites.isSaveFailed && (
-        <div
-          role="alert"
-          className="fixed inset-x-5 bottom-5 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-[#1d1d1f] py-2 pr-2 pl-5 text-sm text-white"
-        >
-          <p>찜을 바꾸지 못했어요. 다시 눌러주세요.</p>
-          <button
-            type="button"
-            onClick={favorites.clearSaveError}
-            className="h-11 shrink-0 cursor-pointer rounded-xl px-4 font-medium"
-          >
-            닫기
-          </button>
-        </div>
-      )}
+      <FavoriteSaveError favorites={favorites} />
     </>
   )
 }

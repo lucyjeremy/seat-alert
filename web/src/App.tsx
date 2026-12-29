@@ -9,6 +9,9 @@ function App() {
       <header>
         <h1 className="text-3xl font-bold tracking-tight">여석 알림</h1>
         <p className="mt-2 text-[#6e6e73]">찜한 과목의 여석을 1분마다 확인해요.</p>
+        <a href="/free-time" className="mt-1 inline-flex h-11 items-center font-medium underline underline-offset-4">
+          빈 시간에 맞는 과목 찾기
+        </a>
       </header>
 
       <AlertSettings />
