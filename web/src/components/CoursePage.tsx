@@ -8,6 +8,7 @@ import { Footer } from './Footer'
 import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
 import { SeatCount } from './SeatCount'
+import { SeatHistory } from './SeatHistory'
 
 function goToFavorites() {
   window.location.assign('/?favorite=1')
@@ -100,6 +101,8 @@ export function CoursePage({ courseId }: { courseId: number }) {
                 신청은 학교 페이지에서 직접 해야 해요. 그사이에 자리가 찰 수 있어요.
               </p>
             </section>
+
+            <SeatHistory course={course} />
 
             <section className="mt-8">
               <h2 className="text-lg font-semibold">지금 자리 있는 다른 과목</h2>

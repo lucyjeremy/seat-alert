@@ -1,0 +1,50 @@
+import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+import { makeCourse } from '../test/courses'
+import { renderPage, startFakeServer } from '../test/fakeServer'
+import { SeatHistory } from './SeatHistory'
+
+const MINUTE = 60_000
+const now = Date.now()
+const course = makeCourse({ seatsLeft: 0, seatsCheckedAt: new Date(now).toISOString() })
+
+function ago(minutes: number, before: number, after: number) {
+  return { changedAt: new Date(now - minutes * MINUTE).toISOString(), before, after }
+}
+
+const history = [ago(3 * 24 * 60, 0, 5), ago(3 * 24 * 60 - 10, 5, 0), ago(120, 0, 2), ago(90, 2, 0)]
+
+test('고른 기간에 자리가 몇 번 났고 몇 분 만에 찼는지 보여준다', async () => {
+  startFakeServer({ courses: [course], history })
+  renderPage(<SeatHistory course={course} />)
+
+  expect(await screen.findByText('하루 동안 자리가 1번 났어요.')).toBeInTheDocument()
+  expect(screen.getByText('2자리 · 30분 만에 참')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '일주일' }))
+  expect(screen.getByText('일주일 동안 자리가 2번 났어요.')).toBeInTheDocument()
+  expect(screen.getByText('5자리 · 10분 만에 참')).toBeInTheDocument()
+})
+
+test('화살표로 여석이 바뀐 때를 하나씩 짚는다', async () => {
+  startFakeServer({ courses: [course], history })
+  renderPage(<SeatHistory course={course} />)
+  const chart = await screen.findByRole('img', { name: /여석 변화 그래프/ })
+  const readout = chart.previousElementSibling
+
+  expect(readout).toHaveTextContent('마지막 확인여석 0')
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' }) // 90분 전, 0이 된 때
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' }) // 120분 전, 자리가 난 때
+  expect(readout).toHaveTextContent('여석 2')
+  fireEvent.keyDown(chart, { key: 'ArrowRight' })
+  expect(readout).toHaveTextContent('여석 0')
+})
+
+test('기록이 없으면 없다고 말하고 그래프를 그리지 않는다', async () => {
+  startFakeServer({ courses: [course] })
+  renderPage(<SeatHistory course={course} />)
+
+  expect(await screen.findByText(/아직 여석이 바뀐 기록이 없어요/)).toBeInTheDocument()
+  expect(screen.queryByRole('img')).not.toBeInTheDocument()
+})

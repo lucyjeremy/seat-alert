@@ -2,16 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
+import type { SeatRecord } from '../api/seatHistory'
 import type { Course } from '../types/course'
 
 type FakeServerOptions = {
   courses: Course[]
   favorites?: number[]
+  history?: SeatRecord[] // 모든 과목이 같은 자리 기록을 돌려준다
   failing?: string[] // 여기 적은 요청은 500으로 답한다. 예: 'GET /api/courses'
 }
 
 // 진짜 서버 대신 답하는 가짜 서버. 찜 목록을 기억한다.
-export function startFakeServer({ courses, favorites = [], failing = [] }: FakeServerOptions) {
+export function startFakeServer({ courses, favorites = [], history = [], failing = [] }: FakeServerOptions) {
   const server = { favorites: [...favorites], failing: new Set(failing), requests: [] as string[] }
 
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
@@ -20,6 +22,7 @@ export function startFakeServer({ courses, favorites = [], failing = [] }: FakeS
     if (server.failing.has(request)) return new Response(null, { status: 500 })
     if (request === 'GET /api/courses') return Response.json(courses)
     if (request === 'GET /api/favorites') return Response.json(server.favorites)
+    if (/^GET \/api\/courses\/\d+\/seat-history$/.test(request)) return Response.json(history)
 
     const favorite = request.match(/^(PUT|DELETE|GET) \/api\/favorites\/(\d+)(\/count)?$/)
     if (favorite) {

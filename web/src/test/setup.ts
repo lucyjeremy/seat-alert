@@ -7,4 +7,5 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+  localStorage.clear()
 })

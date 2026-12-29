@@ -1,0 +1,50 @@
+import type { SeatRecord } from '../api/seatHistory'
+
+// 그래프의 점 하나. time부터 다음 점까지 여석이 seats였다는 뜻이다.
+export type SeatPoint = { time: number; seats: number }
+
+export type Opening = {
+  time: number // 자리가 난 시각
+  seats: number // 그때 난 자리 수
+  lastedMinutes: number | null // 몇 분 만에 다시 꽉 찼는지. 아직 자리가 있으면 null
+}
+
+// 기록을 그래프의 점으로 바꾼다. from보다 앞의 기록이 있으면 그때 여석으로 왼쪽 끝부터 그리고,
+// 없으면 그 전의 여석을 모르니까 첫 기록부터 그린다.
+export function toSeatPoints(records: SeatRecord[], from: number): SeatPoint[] {
+  const points: SeatPoint[] = []
+  for (const record of records) {
+    const time = Date.parse(record.changedAt)
+    if (time <= from) points[0] = { time: from, seats: record.after }
+    else points.push({ time, seats: record.after })
+  }
+  return points
+}
+
+// 0에서 늘어난 때만 찾는다. 새것부터 돌려준다.
+export function findOpenings(records: SeatRecord[], from: number): Opening[] {
+  const openings: Opening[] = []
+  records.forEach((record, index) => {
+    const time = Date.parse(record.changedAt)
+    if (time < from || record.before !== 0 || record.after === 0) return
+    const filled = records.slice(index + 1).find((later) => later.after === 0)
+    const lastedMinutes = filled ? Math.round((Date.parse(filled.changedAt) - time) / 60_000) : null
+    openings.push({ time, seats: record.after, lastedMinutes })
+  })
+  return openings.reverse()
+}
+
+// 눈금 숫자. 여석은 사람 수라서 소수가 나오지 않게 한다.
+export function getSeatTicks(max: number): number[] {
+  const step = [1, 2, 5, 10, 20, 50, 100].find((size) => max / size <= 4) ?? Math.ceil(max / 4)
+  const top = Math.max(Math.ceil(max / step), 1)
+  return Array.from({ length: top + 1 }, (_, index) => index * step)
+}
+
+export function formatDuration(minutes: number): string {
+  if (minutes < 1) return '1분'
+  if (minutes < 60) return `${minutes}분`
+  const hours = Math.floor(minutes / 60)
+  if (hours >= 24) return `${Math.floor(hours / 24)}일`
+  return minutes % 60 === 0 ? `${hours}시간` : `${hours}시간 ${minutes % 60}분`
+}

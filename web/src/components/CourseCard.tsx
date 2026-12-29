@@ -24,7 +24,14 @@ export function CourseCard({
       <p className="text-sm text-[#6e6e73]">
         {course.category} · {course.credits}학점
       </p>
-      <h2 className="mt-1 pr-10 text-xl font-semibold tracking-tight">{course.name}</h2>
+      <h2 className="mt-1 pr-10 text-xl font-semibold tracking-tight">
+        <a href={`/courses/${course.id}`} className="underline-offset-4 hover:underline">
+          {course.name}
+          <span aria-hidden="true" className="ml-1.5 font-normal text-[#86868b]">
+            ›
+          </span>
+        </a>
+      </h2>
       <p className="mt-3 text-sm">
         {course.professor} · {course.section}분반
       </p>

@@ -45,7 +45,7 @@ test('찜한 과목만 보고, 고른 조건은 주소에 남는다', async () =
   await userEvent.click(await screen.findByRole('button', { name: '찜한 과목만 1' }))
 
   expect(screen.getAllByRole('article')).toHaveLength(1)
-  expect(within(screen.getByRole('article')).getByText('바닷가 철학')).toBeInTheDocument()
+  expect(within(screen.getByRole('article')).getByRole('link', { name: '바닷가 철학' })).toHaveAttribute('href', '/courses/3')
   await waitFor(() => expect(window.location.search).toBe('?favorite=1'))
 })
 

@@ -24,6 +24,11 @@ export async function setDevFailing(value: boolean): Promise<void> {
   await request(`/failing?value=${value}`, 'PUT')
 }
 
+// 이 과목의 기록을 일주일 치 가짜 기록으로 바꾼다.
+export async function createFakeHistory(courseId: number): Promise<void> {
+  await request(`/${courseId}/fake-history`, 'POST')
+}
+
 // 1분을 기다리지 않고 바로 확인시킨다. 0에서 늘어난 과목과 보낸 알림 수가 돌아온다.
 export async function checkDevSeats(): Promise<{ openings: Opening[]; sentAlerts: number }> {
   return (await request('/check', 'POST')).json()

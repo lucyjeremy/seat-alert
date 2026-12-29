@@ -60,9 +60,32 @@ test('자리가 나면 과목 화면에서 여석을 보고 과목번호를 복�
   await expect(page.getByText('명이 이 분반을 찜했어요.')).toBeVisible()
   await expect(page.getByRole('link', { name: '수강신청 페이지로 가기' })).toHaveAttribute('href', /^https:/)
 
+  await expect(page.getByText('하루 동안 자리가 1번 났어요.')).toBeVisible()
+  await expect(page.getByRole('img', { name: /여석 변화 그래프/ })).toBeVisible()
+
   await page.getByRole('button', { name: '복사하기' }).click()
   await expect(page.getByRole('button', { name: '복사했어요' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^DEMO\d+$/)
+})
+
+test('내 수업과 안 겹치면서 지금 자리 있는 과목만 찾는다', async ({ page, request }) => {
+  await page.goto('/')
+  await heart(page, '새벽 산책 심리학', '001').click() // 월수 13:30
+  await heart(page, '동네 빵집 철학', '001').click() // 화목 13:30
+  await expect(page.getByRole('button', { name: '찜한 과목만 2' })).toBeVisible()
+  await callDev(request, 'POST', '/seats/check')
+
+  await page.getByRole('link', { name: '빈 시간에 맞는 과목 찾기' }).click()
+  await page.getByRole('button', { name: '수', exact: true }).click()
+  await page.getByLabel('시작').fill('14:00')
+  await page.getByLabel('끝').fill('15:00')
+  await page.getByRole('button', { name: '수업 넣기' }).click()
+
+  await expect(page.getByRole('heading', { name: '동네 빵집 철학' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '새벽 산책 심리학' })).toBeHidden()
+
+  await page.reload()
+  await expect(page.getByText('수 14:00~15:00')).toBeVisible()
 })
 
 test('여석을 세 번 이어서 못 읽으면 지금 확인 안 된다고 알린다', async ({ page, request }) => {
