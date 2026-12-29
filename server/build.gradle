@@ -68,6 +68,7 @@ jacoco {
 
 tasks.named('jacocoTestReport') {
 	// test와 testMysql 중에 돌린 것의 결과를 읽는다.
+	mustRunAfter 'test', 'testMysql'
 	executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')) { include '*.exec' })
 	reports {
 		csv.required = true // 깃허브에서 PR 댓글을 만들 때 읽는다
