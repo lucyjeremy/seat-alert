@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +27,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -42,6 +45,10 @@ import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStat;
 import com.seatalert.stats.DailyStatRepository;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.persistence.EntityManager;
 
 // @Transactional: 테스트가 끝나면 바뀐 데이터를 원래대로 돌린다.
@@ -166,7 +173,7 @@ class SeatCheckerTest {
 	}
 
 	@Test
-	void 열린_화면에_못_보내도_알림은_간다() {
+	void 열린_화면에_못_보내도_알림은_가고_오류는_한_번만_남긴다() {
 		SeatStream broken = mock(SeatStream.class);
 		doThrow(new IllegalStateException("화면에 보내기 실패")).when(broken).publish(any(), any(), any(), any());
 		SeatAlerter alerter = mock(SeatAlerter.class);
@@ -174,11 +181,27 @@ class SeatCheckerTest {
 		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, broken, alerter,
 				dailyStatRepository, UNKNOWN_AFTER);
 
-		fakeSeatSource.changeSeats(full.getId(), 3);
+		Logger logger = (Logger) LoggerFactory.getLogger(SeatChecker.class);
+		ListAppender<ILoggingEvent> logs = new ListAppender<>();
+		logs.start();
+		logger.addAppender(logs);
+		try {
+			fakeSeatSource.changeSeats(full.getId(), 3);
+			assertThat(checker.check().sentAlerts()).isEqualTo(1);
 
-		assertThat(checker.check().sentAlerts()).isEqualTo(1);
-		verify(broken).publish(any(), any(), any(), any());
-		verify(alerter).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 3));
+			// 1,000명에게 알리는 데 몇 초가 걸린다. 화면이 그만큼 늦지 않게 먼저 보낸다.
+			InOrder order = inOrder(broken, alerter);
+			order.verify(broken).publish(any(), any(), any(), any());
+			order.verify(alerter).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 3));
+
+			// 1초마다 남기면 Sentry가 한 시간에 받는 20개를 금방 다 써서, 진짜 알림 오류를 놓친다.
+			checker.check();
+			checker.check();
+			assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.ERROR).hasSize(1);
+		}
+		finally {
+			logger.detachAppender(logs);
+		}
 	}
 
 	@Test
