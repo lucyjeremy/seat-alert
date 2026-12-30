@@ -41,8 +41,8 @@ class SeatStream {
 	private final Duration pingInterval;
 	private final Duration lifetime;
 
-	// 연결할 수 있는 자리. 연결하면 하나 잡고 끝나면 돌려준다.
-	private final Semaphore places;
+	// 연결할 수 있는 자리. 연결하면 하나 잡고 끝나면 돌려준다. 시험에서 남은 자리를 세어 본다.
+	final Semaphore places;
 	private final Set<Connection> connections = ConcurrentHashMap.newKeySet();
 	private final AtomicBoolean errorLogged = new AtomicBoolean();
 
@@ -122,6 +122,10 @@ class SeatStream {
 	boolean isWatched(Long courseId) {
 		SeatResponse seat = latest.seats().get(courseId);
 		return seat != null && seat.watched();
+	}
+
+	SeatUpdate latest() {
+		return latest;
 	}
 
 	int countConnections() {

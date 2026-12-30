@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,11 +31,13 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.seatalert.SeatAlertApplication;
 import com.seatalert.course.Course;
@@ -53,6 +59,9 @@ class SeatStreamTest {
 
 	@LocalServerPort
 	private int port;
+
+	@Value("${seat-alert.stream.max-connections}")
+	private int maxConnections;
 
 	@Autowired
 	private SeatStream seatStream;
@@ -81,7 +90,8 @@ class SeatStreamTest {
 	private Course other;
 
 	@BeforeEach
-	void setUp() {
+	void setUp() throws InterruptedException {
+		waitUntilAllPlacesAreBack(); // 앞의 테스트가 닫은 연결은 다음 신호 때 빠진다
 		List<Course> courses = courseRepository.findAll().stream().filter(c -> c.getSeatsLeft() == 0).toList();
 		course = courses.get(0);
 		other = courses.get(1);
@@ -127,6 +137,13 @@ class SeatStreamTest {
 		assertThat(condition.getAsBoolean()).isTrue();
 	}
 
+	// 화면이 모두 나갔고 자리도 딱 그만큼 돌아왔는지 본다. 덜 돌려주면 언젠가 꽉 차고, 더 돌려주면 한도가 없는 셈이 된다.
+	private void waitUntilAllPlacesAreBack() throws InterruptedException {
+		waitUntil(() -> seatStream.countConnections() == 0 && seatStream.places.availablePermits() >= maxConnections);
+		Thread.sleep(100); // 두 번 돌려주는 것이 있으면 이 안에 드러난다
+		assertThat(seatStream.places.availablePermits()).isEqualTo(maxConnections);
+	}
+
 	@Test
 	void 찜한_과목의_여석이_바뀌면_확인_한_번으로_바로_보낸다() throws Exception {
 		favoriteService.add(phone, course.getId());
@@ -148,6 +165,23 @@ class SeatStreamTest {
 			assertThat(changes.seat(course.getId()).get("unknown").asBoolean()).isFalse();
 			assertThat(changes.seat(course.getId()).get("checkedAt").asString())
 					.isEqualTo(changes.data().get("checkedAt").asString());
+		}
+	}
+
+	@Test
+	void 서버를_막_켜면_DB에_남아_있는_여석부터_보낸다() throws Exception {
+		Instant checkedAt = Instant.parse("2026-12-30T01:02:03Z");
+		jdbcTemplate.update("update course set seats_left = 7, seats_checked_at = ? where id = ?",
+				LocalDateTime.ofInstant(checkedAt, ZoneOffset.UTC), course.getId());
+		SeatStream restarted = new SeatStream(courseRepository, jsonMapper, 1, Duration.ofSeconds(1), Duration.ofSeconds(1));
+		restarted.start();
+		try {
+			SeatResponse seat = restarted.latest().seats().get(course.getId());
+			assertThat(seat).isEqualTo(new SeatResponse(course.getId(), 7, checkedAt, false, false));
+			assertThat(restarted.latest().checkedAt()).isNull(); // 켠 뒤로 아직 확인한 적이 없다
+		}
+		finally {
+			restarted.close();
 		}
 	}
 
@@ -255,7 +289,7 @@ class SeatStreamTest {
 					.containsEntry("content-type", List.of("text/event-stream"))
 					.doesNotContainKeys("content-encoding", "set-cookie");
 		}
-		waitUntil(() -> seatStream.countConnections() == 0);
+		waitUntilAllPlacesAreBack();
 		assertThat(readWarnings()).isEmpty();
 	}
 
@@ -272,6 +306,35 @@ class SeatStreamTest {
 		}
 	}
 
+	// 막지 않으면 30분짜리 연결이 열리고, 같은 통로를 쓰는 다음 요청이 그동안 멈춘다. (curl -I가 이 요청이다)
+	@Test
+	void 헤더만_묻는_요청에는_연결을_열지_않고_다음_요청이_멈추지_않는다() throws Exception {
+		try (Socket socket = new Socket("127.0.0.1", port)) {
+			socket.setSoTimeout(3_000);
+			socket.getOutputStream().write(("HEAD /api/seats/stream HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+					+ "GET /api/seats HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+				.getBytes(StandardCharsets.US_ASCII));
+			String answers = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			assertThat(answers).startsWith("HTTP/1.1 405").contains("Allow: GET").contains("HTTP/1.1 200");
+		}
+		assertThat(seatStream.countConnections()).isZero();
+	}
+
+	@Test
+	void 자리가_없으면_조용히_503으로_거절한다() throws Exception {
+		int taken = seatStream.places.drainPermits();
+		try (HttpClient http = HttpClient.newHttpClient()) {
+			HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/seats/stream")).build();
+			HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+			assertThat(response.statusCode()).isEqualTo(503);
+			assertThat(response.headers().firstValue("Cache-Control")).contains("no-store, no-transform");
+		}
+		finally {
+			seatStream.places.release(taken);
+		}
+		assertThat(readWarnings()).isEmpty();
+	}
+
 	@Test
 	void 자리가_다_차면_더_받지_않고_하나가_나가면_다시_받는다() throws Exception {
 		SeatStream small = new SeatStream(courseRepository, jsonMapper, 2, Duration.ofMillis(50), Duration.ofMillis(500));
@@ -282,7 +345,7 @@ class SeatStreamTest {
 		assertThat(small.connect()).isEmpty();
 
 		// 톰캣까지 가지 못한 연결이라 onCompletion이 불리지 않는다. 그래도 수명이 다하면 자리를 돌려준다.
-		waitUntil(() -> small.countConnections() == 0);
+		waitUntil(() -> small.countConnections() == 0 && small.places.availablePermits() == 2);
 		assertThat(small.connect()).isPresent();
 
 		small.close();
@@ -302,13 +365,19 @@ class SeatStreamTest {
 				}
 			}
 		}
-		waitUntil(() -> seatStream.countConnections() == 0);
+		waitUntilAllPlacesAreBack();
 		assertThat(readWarnings()).isEmpty();
 	}
 
 	@Test
 	void 받지_않는_화면이_있어도_확인과_다른_화면은_기다리지_않는다() throws Exception {
-		List<Course> courses = courseRepository.findAll();
+		// 과목이 2,000개면 한 번에 200KB쯤이라, 100번이면 안 받는 화면의 통로가 꽉 막히고도 남는다.
+		List<Course> courses = new ArrayList<>();
+		for (long id = 1; id <= 2000; id++) {
+			Course each = new Course("DEMO", "001", "과목", "전공", "교수", "월 09:00", 3, 40, 0);
+			ReflectionTestUtils.setField(each, "id", id);
+			courses.add(each);
+		}
 		try (Socket stuck = new Socket()) {
 			stuck.setReceiveBufferSize(1024);
 			stuck.connect(new InetSocketAddress("127.0.0.1", port));
@@ -319,20 +388,19 @@ class SeatStreamTest {
 			try (StreamClient screen = new StreamClient(port)) {
 				screen.next("seats");
 				long slowest = 0;
-				// 한 번에 5KB쯤이라, 2,000번이면 안 받는 화면의 통로가 꽉 막히고도 남는다.
-				for (int i = 1; i <= 2000; i++) {
+				for (int i = 1; i <= 100; i++) {
 					Map<Long, Integer> seats = new HashMap<>();
 					for (Course each : courses) {
 						seats.put(each.getId(), i);
 					}
 					long start = System.nanoTime();
 					seatStream.publish(courses, seats, Set.of(), Instant.now());
-					assertThat(screen.next("changes").seat(course.getId()).get("seatsLeft").asInt()).isEqualTo(i);
+					assertThat(screen.next("changes").seat(1L).get("seatsLeft").asInt()).isEqualTo(i);
 					slowest = Math.max(slowest, System.nanoTime() - start);
 				}
 				assertThat(Duration.ofNanos(slowest)).isLessThan(Duration.ofSeconds(1));
+				assertThat(seatStream.countConnections()).isEqualTo(2); // 안 받는 화면도 아직 붙어 있다
 			}
-			assertThat(seatStream.countConnections()).isPositive(); // 안 받는 화면은 아직 붙어 있다
 		}
 	}
 
@@ -342,7 +410,7 @@ class SeatStreamTest {
 			assertThat(screen.next("seats")).isNotNull();
 			assertThat(screen.waitUntilClosed(Duration.ofSeconds(7))).isTrue();
 		}
-		waitUntil(() -> seatStream.countConnections() == 0);
+		waitUntilAllPlacesAreBack();
 		assertThat(readWarnings()).isEmpty();
 	}
 

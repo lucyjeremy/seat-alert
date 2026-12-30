@@ -5,10 +5,12 @@ import java.time.Duration;
 import java.util.List;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -50,5 +52,12 @@ class SeatController {
 		return seatStream.connect()
 				.map(emitter -> ResponseEntity.ok().cacheControl(neverKeep).body(emitter))
 				.orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(neverKeep).build());
+	}
+
+	// HEAD(내용 없이 헤더만 묻는 요청)는 받지 않는다. 안 막으면 스프링이 위의 GET으로 넘겨서 30분짜리 연결이 열린다.
+	// Caddy는 답이 끝난 줄 알고 그 통로를 다른 학생의 요청에 다시 써서, 그 요청이 멈춘다.
+	@RequestMapping(path = "/api/seats/stream", method = RequestMethod.HEAD)
+	ResponseEntity<Void> rejectHead() {
+		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).allow(HttpMethod.GET).build();
 	}
 }
