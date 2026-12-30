@@ -36,6 +36,12 @@ ssh -i ~/.ssh/seat-alert -N -L 3307:DB주소:3306 azureuser@seat-alert-7k3m.east
 
 바꾼 뒤 화면에는 길게는 20분까지 지난 과목이 보일 수 있습니다. 브라우저와 Vercel이 과목 목록을 10분씩 갖고 있기 때문입니다.
 
+바꾼 뒤에는 가상 컴퓨터에서 서버를 다시 켭니다. 서버가 지난 학기 과목의 여석을 메모리에 갖고 있어서, 안 켜면 열린 화면에 계속 보냅니다.
+
+```bash
+sudo systemctl restart seat-alert
+```
+
 ## 날짜만 넣기
 
 과목은 이미 바꿨고 수강신청 날짜만 나중에 나왔을 때는 이 도구를 다시 돌리지 않습니다. 다시 돌리면 그동안 한 찜이 모두 지워집니다. `server/src/main/resources/db/migration`의 `V6__insert_2026_2_periods.sql`을 본떠 다음 번호의 파일을 만들고 서버를 배포하면 들어갑니다.
