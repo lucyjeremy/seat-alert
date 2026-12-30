@@ -28,13 +28,14 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 	int remove(Long deviceId, Long courseId);
 
 	@Modifying
-	@Query("update Favorite f set f.waiting = true where f.id in :ids")
-	void startWaiting(Collection<Long> ids);
+	@Query("update Favorite f set f.waiting = true, f.alerted = :alerted where f.id in :ids")
+	void startWaiting(Collection<Long> ids, boolean alerted);
 
 	// 아직 기다리는 찜만 잠그고 돌려준다. 다른 서버가 먼저 꺼냈거나 그사이에 푼 찜은 빠진다.
+	// alerted도 봐야 한다. 다른 서버가 조건이 있는 날의 알림을 보내고 다시 기다리게 해둔 찜일 수 있다.
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select f from Favorite f where f.id in :ids and f.waiting = true order by f.id")
-	List<Favorite> findWaitingForUpdate(Collection<Long> ids);
+	@Query("select f from Favorite f where f.id in :ids and f.waiting = true and f.alerted = :alerted order by f.id")
+	List<Favorite> findWaitingForUpdate(Collection<Long> ids, boolean alerted);
 
 	@Modifying
 	@Query("update Favorite f set f.waiting = false where f.id in :ids")

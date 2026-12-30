@@ -19,14 +19,14 @@ interface PushSubscriptionRepository extends JpaRepository<PushSubscription, Lon
 			""")
 	List<Recipient> findRecipients(Long courseId);
 
-	// 신청 기간이 아닐 때 자리가 나서 아직 못 알린 기기들
+	// 신청할 날을 기다리는 찜. alerted가 true면 조건이 있는 날에 이미 알려서 조건 없는 날만 기다리는 것이다.
 	@Query("""
 			select new com.seatalert.push.Recipient(f.id, c.id, c.name, c.section, d.grade, s)
 			from Favorite f join Course c on c.id = f.courseId join Device d on d.id = f.deviceId
 				left join PushSubscription s on s.deviceId = f.deviceId
-			where f.waiting = true order by f.id
+			where f.waiting = true and f.alerted = :alerted order by f.id
 			""")
-	List<Recipient> findWaiting();
+	List<Recipient> findWaiting(boolean alerted);
 
 	@Query("select s from PushSubscription s join Device d on d.id = s.deviceId where d.token = :token")
 	Optional<PushSubscription> findByDeviceToken(String token);

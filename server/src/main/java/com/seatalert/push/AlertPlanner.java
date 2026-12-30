@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,9 +54,10 @@ class AlertPlanner {
 	@Transactional
 	public List<SeatAlert> plan(List<SeatChange> openings, Map<Long, Integer> seats) {
 		LocalDateTime now = LocalDateTime.now(clock);
-		// 알림을 보내는 기간 중에 지금이거나 아직 오지 않은 것
+		// 지금 알림을 보내는 기간. 겹치면 누구나 신청할 수 있는 기간을 먼저 본다.
 		List<RegistrationPeriod> periods = periodRepository.findByEndsAtAfterOrderByStartsAt(now).stream()
-				.filter(RegistrationPeriod::isAlerts)
+				.filter(period -> period.isAlerts() && period.isOpen(now))
+				.sorted(Comparator.comparing(RegistrationPeriod::hasCondition))
 				.toList();
 		List<Recipient> waiting = takeWaiting(seats, periods, now);
 		if (openings.isEmpty() && waiting.isEmpty()) {
@@ -72,6 +74,8 @@ class AlertPlanner {
 		}
 
 		List<SeatAlert> alerts = new ArrayList<>();
+		// 조건이 있는 날에 알린 찜. 그날 신청할 수 없었던 사람도 있어서, 조건 없는 날에도 남아 있으면 한 번 더 알린다.
+		List<Long> onConditionalDay = new ArrayList<>();
 		int notTheirDay = 0;
 		for (SeatChange opening : openings) {
 			List<Long> notYet = new ArrayList<>();
@@ -79,15 +83,19 @@ class AlertPlanner {
 				Optional<RegistrationPeriod> period = findPeriod(recipient, periods, now);
 				if (period.isEmpty()) {
 					notYet.add(recipient.favoriteId());
+					continue;
 				}
-				else if (recipient.subscription() != null) {
+				if (period.get().hasCondition()) {
+					onConditionalDay.add(recipient.favoriteId());
+				}
+				if (recipient.subscription() != null) {
 					alerts.add(createAlert("자리가 났어요", recipient, opening.after(), period.get(), now));
 				}
 			}
 			// 적어뒀다가 신청할 수 있는 날이 되면 알린다. 날짜를 아직 안 넣었어도 적어둔다. 날짜는 나중에 넣기도 한다.
 			notTheirDay += notYet.size();
 			if (!notYet.isEmpty()) {
-				favoriteRepository.startWaiting(notYet);
+				favoriteRepository.startWaiting(notYet, false);
 			}
 		}
 
@@ -95,10 +103,19 @@ class AlertPlanner {
 		for (Recipient recipient : waiting) {
 			int left = seats.get(recipient.courseId());
 			boolean isAlreadyIn = justOpened.contains(recipient.courseId()); // 바로 위에서 넣었다
-			if (left > 0 && !isAlreadyIn && recipient.subscription() != null) {
-				RegistrationPeriod period = findPeriod(recipient, periods, now).orElseThrow();
+			if (left <= 0 || isAlreadyIn) {
+				continue;
+			}
+			RegistrationPeriod period = findPeriod(recipient, periods, now).orElseThrow();
+			if (period.hasCondition()) {
+				onConditionalDay.add(recipient.favoriteId());
+			}
+			if (recipient.subscription() != null) {
 				alerts.add(createAlert("지금 신청할 수 있어요", recipient, left, period, now));
 			}
+		}
+		if (!onConditionalDay.isEmpty()) {
+			favoriteRepository.startWaiting(onConditionalDay, true);
 		}
 		log.info("보낼 알림 {}개, 신청할 수 없는 날이라 안 보냄 {}개", alerts.size(), notTheirDay);
 		return alerts;
@@ -107,10 +124,18 @@ class AlertPlanner {
 	// 신청할 날을 기다리던 찜 중에서 이제 신청할 수 있는 것을 꺼낸다. 자리가 이미 다 찼어도 꺼내서 더 기다리지 않게 한다.
 	// 여석을 못 읽은 과목은 자리가 남았는지 몰라서 다음 확인 때 다시 본다.
 	private List<Recipient> takeWaiting(Map<Long, Integer> seats, List<RegistrationPeriod> periods, LocalDateTime now) {
-		if (periods.stream().noneMatch(period -> period.isOpen(now))) {
+		List<RegistrationPeriod> forEveryone = periods.stream().filter(period -> !period.hasCondition()).toList();
+		List<Recipient> waiting = new ArrayList<>(takeWaiting(false, seats, periods, now));
+		waiting.addAll(takeWaiting(true, seats, forEveryone, now)); // 조건이 있는 날에 이미 알린 찜
+		return waiting;
+	}
+
+	private List<Recipient> takeWaiting(boolean alerted, Map<Long, Integer> seats, List<RegistrationPeriod> periods,
+			LocalDateTime now) {
+		if (periods.isEmpty()) {
 			return List.of();
 		}
-		Map<Long, Recipient> ready = subscriptionRepository.findWaiting().stream()
+		Map<Long, Recipient> ready = subscriptionRepository.findWaiting(alerted).stream()
 				.filter(recipient -> seats.containsKey(recipient.courseId()))
 				.filter(recipient -> findPeriod(recipient, periods, now).isPresent())
 				.collect(Collectors.toMap(Recipient::favoriteId, recipient -> recipient));
@@ -118,7 +143,9 @@ class AlertPlanner {
 			return List.of();
 		}
 		// 서버가 두 대여도 먼저 잠근 쪽만 꺼낸다. 하나씩 꺼내면 1,000개에 1초가 넘게 걸려서 한꺼번에 한다.
-		List<Long> taken = favoriteRepository.findWaitingForUpdate(ready.keySet()).stream().map(Favorite::getId).toList();
+		List<Long> taken = favoriteRepository.findWaitingForUpdate(ready.keySet(), alerted).stream()
+				.map(Favorite::getId)
+				.toList();
 		if (!taken.isEmpty()) {
 			favoriteRepository.stopWaiting(taken);
 		}

@@ -24,6 +24,12 @@ export function AlertSchedule() {
 
   // 앞으로 알림을 보낼 기간이 남아 있는지. 멈춘 동안 난 자리는 나중에도 알리지 않는다.
   const hasNextAlerts = !data.stopped && data.periods.some((period) => period.alerts && !period.open)
+  // 조건이 있는 날 뒤에 누구나 신청할 수 있는 날이 오는지
+  const conditional = data.periods.findIndex((period) => period.alerts && period.note)
+  const alertsAgain =
+    hasNextAlerts &&
+    conditional >= 0 &&
+    data.periods.slice(conditional + 1).some((period) => period.alerts && !period.note && !period.open)
 
   return (
     <div>
@@ -82,6 +88,8 @@ export function AlertSchedule() {
           {hasNextAlerts && (
             <p className="mt-2 text-sm text-sub">
               신청할 수 없는 때에 난 자리는, 내 신청이 시작될 때까지 남아 있으면 그때 알려드려요.
+              {alertsAgain &&
+                ' 조건이 있는 날에 알려드린 자리는, 누구나 신청할 수 있는 날에도 남아 있으면 한 번 더 알려드려요.'}
             </p>
           )}
         </>

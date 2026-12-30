@@ -15,7 +15,8 @@ public class Favorite {
 
 	private Long deviceId;
 	private Long courseId;
-	private boolean waiting; // 신청 기간이 아닐 때 자리가 나서, 신청할 수 있게 되면 알려줘야 하는지
+	private boolean waiting; // 자리가 났는데 아직 신청할 수 없어서, 신청할 수 있는 날이 되면 알려줘야 하는지
+	private boolean alerted; // waiting일 때만 본다. 조건이 있는 날에 이미 알려서, 누구나 신청할 수 있는 날만 기다리는지
 
 	protected Favorite() {
 	}

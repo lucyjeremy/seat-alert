@@ -274,7 +274,91 @@ class SeatAlertTest {
 		assertThat(sentJson.getFirst()).contains("지금 신청할 수 있어요", course.getName(), "여석 1", "09:00 확인", "폐강, 탈락");
 
 		assertThat(checkAt("2026-08-18T09:01", 1).sent()).isZero();
-		assertThat(checkAt("2026-08-20T09:00", 1).sent()).isZero();
+	}
+
+	@Test
+	void 조건이_있는_날에_알린_자리는_조건_없는_날에도_남아_있으면_한_번_더_알린다() throws Exception {
+		turnOn(myPhone, "opened");
+		changeGrade(myPhone, "3");
+		turnOn(otherPhone, "waited");
+		changeGrade(otherPhone, "1");
+
+		// 3학년은 그날 난 자리로, 1학년은 기다리다가 처음 알림을 받는다.
+		alerterAt("2026-08-18T10:00").alert(List.of(opening()));
+		checkAt("2026-08-19T09:00", 2);
+		assertThat(sentTo).containsExactly(PUSH + "opened", PUSH + "waited");
+		assertThat(sentJson).allMatch(json -> json.contains("폐강, 탈락"));
+
+		// 조건이 있는 날이 이어지는 동안과 그 밤에는 또 보내지 않는다.
+		for (String now : List.of("2026-08-18T10:01", "2026-08-19T09:01", "2026-08-19T18:00", "2026-08-20T08:59")) {
+			assertThat(checkAt(now, 2).sent()).isZero();
+		}
+		assertThat(checkAt("2026-08-20T09:00", 1)).isEqualTo(new AlertResult(2, 0));
+		assertThat(sentJson.subList(2, 4))
+				.allMatch(json -> json.contains("지금 신청할 수 있어요") && json.contains("여석 1") && !json.contains("폐강"));
+
+		assertThat(checkAt("2026-08-20T09:01", 1).sent()).isZero();
+		assertThat(checkAt("2026-09-01T08:00", 1).sent()).isZero();
+	}
+
+	@Test
+	void 조건이_있는_날에_알린_자리가_다_찼거나_멈춘_동안이면_다시_알리지_않는다() throws Exception {
+		turnOn(myPhone, "mine");
+		changeGrade(myPhone, "3");
+
+		alerterAt("2026-08-18T10:00").alert(List.of(opening()));
+		assertThat(checkAt("2026-08-20T09:00", 0).sent()).isZero();
+		assertThat(checkAt("2026-08-20T09:01", 2).sent()).isZero();
+
+		alerterAt("2026-08-18T11:00").alert(List.of(opening()));
+		alertSwitchRepository.get().change(true, Instant.now());
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+		alertSwitchRepository.get().change(false, Instant.now());
+		assertThat(checkAt("2026-08-20T09:01", 2).sent()).isZero();
+	}
+
+	@Test
+	void 조건이_있는_날에_알린_뒤에_또_난_자리는_새로_난_자리로_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+		changeGrade(myPhone, "3");
+		addPeriod("2026-08-21T09:00", "2026-08-21T17:00", "졸업 예정자만 신청할 수 있어요");
+
+		alerterAt("2026-08-18T10:00").alert(List.of(opening()));
+		assertThat(alerterAt("2026-08-18T11:00").alert(List.of(opening())).sent()).isEqualTo(1);
+		checkAt("2026-08-20T09:00", 0);
+
+		// 신청 기간이 아닐 때 새로 난 자리는, 조건이 있는 날이라도 처음 오는 날에 알린다.
+		alerterAt("2026-08-20T18:00").alert(List.of(opening()));
+		assertThat(checkAt("2026-08-21T09:00", 2).sent()).isEqualTo(1);
+		assertThat(sentJson.getLast()).contains("졸업 예정자만");
+		assertThat(checkAt("2026-09-01T08:00", 2).sent()).isEqualTo(1);
+	}
+
+	@Test
+	void 조건이_있는_기간과_없는_기간이_겹치면_조건_없이_한_번만_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+		changeGrade(myPhone, "3");
+		addPeriod("2026-08-18T09:30", "2026-08-18T17:00", null);
+
+		assertThat(alerterAt("2026-08-18T10:00").alert(List.of(opening())).sent()).isEqualTo(1);
+		assertThat(sentJson.getFirst()).doesNotContain("폐강");
+		assertThat(checkAt("2026-08-18T10:01", 2).sent()).isZero();
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+	}
+
+	@Test
+	void 조건이_있는_날에는_알림을_안_켰다가_그_뒤에_켜도_조건_없는_날에_알린다() throws Exception {
+		favoriteService.add(myPhone, course.getId());
+		changeGrade(myPhone, "3");
+		favoriteService.add(otherPhone, course.getId());
+		changeGrade(otherPhone, "1");
+
+		alerterAt("2026-08-18T10:00").alert(List.of(opening())); // 3학년은 그날 난 자리
+		checkAt("2026-08-19T09:00", 2); // 1학년은 기다리던 자리
+		subscribe(myPhone, PUSH + "mine");
+		subscribe(otherPhone, PUSH + "other");
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isEqualTo(2);
 	}
 
 	@Test
@@ -290,8 +374,9 @@ class SeatAlertTest {
 		assertThat(sentTo).containsExactly(PUSH + "third");
 		checkAt("2026-08-19T09:00", 2);
 		assertThat(sentTo).containsExactly(PUSH + "third", PUSH + "first");
+		sentTo.clear();
 		checkAt("2026-08-20T09:00", 2);
-		assertThat(sentTo).containsExactly(PUSH + "third", PUSH + "first", PUSH + "unknown");
+		assertThat(sentTo).containsExactlyInAnyOrder(PUSH + "third", PUSH + "first", PUSH + "unknown");
 	}
 
 	@Test
@@ -367,6 +452,20 @@ class SeatAlertTest {
 	}
 
 	@Test
+	void 조건이_있는_날에_알린_자리가_다_찬_뒤에_멈춘_동안_또_난_자리도_나중에_보내지_않는다() throws Exception {
+		turnOn(myPhone, "mine");
+		changeGrade(myPhone, "3");
+		alerterAt("2026-08-18T10:00").alert(List.of(opening()));
+		checkAt("2026-08-18T11:00", 0);
+
+		alertSwitchRepository.get().change(true, Instant.now());
+		alerterAt("2026-08-18T12:00").alert(List.of(opening()));
+		alertSwitchRepository.get().change(false, Instant.now());
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+	}
+
+	@Test
 	void 멈췄다가_다시_켜도_멈추기_전에_나서_남아_있는_자리는_신청이_시작되면_알린다() throws Exception {
 		turnOn(myPhone, "mine");
 		alerterAt("2026-08-20T08:00").alert(List.of(opening()));
@@ -383,10 +482,7 @@ class SeatAlertTest {
 		turnOn(myPhone, "mine");
 
 		alerterAt("2027-02-01T10:00").alert(List.of(opening())); // 넣어둔 기간은 모두 지났다
-		jdbcTemplate.update("""
-				insert into registration_period (semester, name, starts_at, ends_at, min_grade, max_grade, alerts)
-				values ('시험', '2차', '2027-02-18 09:00', '2027-02-18 17:00', 1, 4, true)
-				""");
+		addPeriod("2027-02-18T09:00", "2027-02-18T17:00", null);
 
 		assertThat(checkAt("2027-02-18T08:59", 2).sent()).isZero();
 		assertThat(checkAt("2027-02-18T09:00", 2).sent()).isEqualTo(1);
@@ -456,6 +552,14 @@ class SeatAlertTest {
 	// 새로 난 자리 없이 여석만 확인했을 때
 	private AlertResult checkAt(String now, int seatsLeft) {
 		return alerterAt(now).alert(List.of(), Map.of(course.getId(), seatsLeft));
+	}
+
+	// 모든 학년에게 알림을 보내는 기간을 하나 더 넣는다. note는 신청 조건이다.
+	private void addPeriod(String startsAt, String endsAt, String note) {
+		jdbcTemplate.update("""
+				insert into registration_period (semester, name, starts_at, ends_at, min_grade, max_grade, alerts, note)
+				values ('시험', '시험', ?, ?, 1, 4, true, ?)
+				""", LocalDateTime.parse(startsAt), LocalDateTime.parse(endsAt), note);
 	}
 
 	private SeatChange opening() {

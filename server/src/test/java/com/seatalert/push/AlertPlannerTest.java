@@ -62,6 +62,26 @@ class AlertPlannerTest {
 
 	@Test
 	void 서버_여러_대가_동시에_꺼내도_한_번만_나온다() throws Exception {
+		assertThat(planOnAllServers()).isEqualTo(1);
+	}
+
+	// 조건이 있는 날에는 꺼낸 찜을 다시 기다리게 한다. 늦게 온 서버가 그것을 또 꺼내면 안 된다.
+	@Test
+	void 조건이_있는_날에도_한_번만_나오고_조건_없는_날에_한_번_더_나온다() throws Exception {
+		changeNote("해당하는 사람만 신청할 수 있어요");
+		assertThat(planOnAllServers()).isEqualTo(1);
+		assertThat(planOnAllServers()).isZero();
+
+		changeNote(null);
+		assertThat(planOnAllServers()).isEqualTo(1);
+		assertThat(planOnAllServers()).isZero();
+	}
+
+	private void changeNote(String note) {
+		jdbcTemplate.update("update registration_period set note = ? where semester = '시험'", note);
+	}
+
+	private long planOnAllServers() {
 		List<Future<List<SeatAlert>>> plans = new ArrayList<>();
 		try (var executor = Executors.newFixedThreadPool(SERVERS)) {
 			for (int i = 0; i < SERVERS; i++) {
@@ -69,7 +89,7 @@ class AlertPlannerTest {
 			}
 		}
 
-		assertThat(plans.stream().map(Future::resultNow).flatMap(List::stream)).hasSize(1);
+		return plans.stream().map(Future::resultNow).mapToLong(List::size).sum();
 	}
 
 	@Test

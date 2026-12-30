@@ -22,7 +22,7 @@ public class RegistrationPeriod {
 	private int minGrade;
 	private int maxGrade;
 	private boolean alerts;
-	private String note;
+	private String note; // 신청 조건. 알림을 보내는 기간이면, 누구나 신청할 수 있을 때는 꼭 비워 둔다.
 
 	protected RegistrationPeriod() {
 	}
@@ -62,6 +62,11 @@ public class RegistrationPeriod {
 
 	public int getMaxGrade() {
 		return maxGrade;
+	}
+
+	// 조건에 맞는 사람만 신청할 수 있는 기간인가?
+	public boolean hasCondition() {
+		return note != null;
 	}
 
 	public boolean isAlerts() {
