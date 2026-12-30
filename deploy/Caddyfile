@@ -1,12 +1,13 @@
 # Caddy: https를 맡는 프로그램. 인증서를 알아서 받고, 끝나기 전에 알아서 새로 받는다.
 {
-	# 학생이 화면을 닫을 때마다 Caddy가 경고를 남기는데, 거기에 인터넷 주소와 쿠키가 들어 있다.
-	# 개인정보 안내대로 누구인지 알 수 있는 것은 기록에 남기지 않는다.
+	# 학생이 화면을 닫을 때마다 Caddy가 경고를 남기는데, 거기에 인터넷 주소와 브라우저 종류가 들어 있다.
+	# 개인정보 안내대로 누구인지 알 수 있는 것은 기록에 남기지 않는다. 오류 문장에도 화살표 뒤에 주소가 나온다.
 	log {
 		format filter {
 			request>remote_ip delete
 			request>client_ip delete
 			request>headers delete
+			error regexp "->\S+" "->(가림)"
 		}
 	}
 }
