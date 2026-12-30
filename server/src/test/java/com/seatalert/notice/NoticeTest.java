@@ -46,7 +46,7 @@ class NoticeTest {
 
 		mockMvc.perform(get("/api/notices"))
 				.andExpect(status().isOk())
-				.andExpect(header().string("CDN-Cache-Control", "max-age=60"))
+				.andExpect(header().string("CDN-Cache-Control", "max-age=1"))
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].title").value("둘째 공지"))
 				.andExpect(jsonPath("$[1].content").value("<p>안녕하세요</p>"));

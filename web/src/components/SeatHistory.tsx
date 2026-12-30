@@ -1,15 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchSeatHistory } from '../api/seatHistory'
 import type { SeatRecord } from '../api/seatHistory'
 import { DevHistoryButton } from '../dev/DevHistoryButton'
 import { addLatest, findOpenings, formatDuration, toSeatPoints } from '../lib/seatHistory'
 import type { Opening } from '../lib/seatHistory'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import type { Course } from '../types/course'
 import { RetryMessage } from './RetryMessage'
 import { SeatChart } from './SeatChart'
 
-const REFRESH_MS = 60_000
 const DAY_MS = 24 * 60 * 60_000
 const RANGES = [
   { label: '하루', days: 1 },
@@ -29,10 +28,9 @@ const OPENED_AT = new Intl.DateTimeFormat('ko-KR', {
 export function SeatHistory({ course }: { course: Course }) {
   const [days, setDays] = useState(1)
   const [added, setAdded] = useState<SeatRecord>() // 아직 기록에 없어서 끝에 붙인 변화
-  const { data, isError, isFetching, refetch } = useQuery({
+  const { data, isError, refetch } = useRefreshingQuery({
     queryKey: ['seat-history', course.id],
     queryFn: () => fetchSeatHistory(course.id),
-    refetchInterval: REFRESH_MS,
   })
   const records = data && addLatest(data, course, added)
   const latest = records === data ? undefined : records?.at(-1)
@@ -60,9 +58,7 @@ export function SeatHistory({ course }: { course: Course }) {
       </div>
 
       {!records && !isError && <div aria-hidden="true" className="mt-3 h-72 rounded-2xl bg-white" />}
-      {isError && (
-        <RetryMessage message="자리 기록을 받지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
-      )}
+      {isError && <RetryMessage message="자리 기록을 받지 못했어요." onRetry={() => refetch()} />}
       {records && <HistoryCard key={days} course={course} records={records} days={days} />}
       {import.meta.env.DEV && <DevHistoryButton courseId={course.id} />}
     </section>

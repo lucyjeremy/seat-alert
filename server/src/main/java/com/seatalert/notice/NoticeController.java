@@ -21,12 +21,12 @@ class NoticeController {
 		this.noticeRepository = noticeRepository;
 	}
 
-	// 새 공지부터. 모두에게 같은 답이라 Vercel이 1분 동안 갖고 있는다.
+	// 새 공지부터. 모두에게 같은 답이라 Vercel이 1초 동안 갖고 있는다.
 	@GetMapping("/api/notices")
 	ResponseEntity<List<NoticeResponse>> list() {
 		List<NoticeResponse> notices = noticeRepository.findAllByOrderByIdDesc(MAX).stream()
 				.map(NoticeResponse::from)
 				.toList();
-		return SharedCache.ok(notices, Duration.ZERO, Duration.ofMinutes(1));
+		return SharedCache.ok(notices, Duration.ZERO, Duration.ofSeconds(1));
 	}
 }

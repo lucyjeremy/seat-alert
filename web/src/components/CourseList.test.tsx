@@ -29,6 +29,25 @@ test('하트를 누르면 찜이 저장되고, 다른 분반도 한꺼번에 찜
   expect(await heart('바닷가 철학 001분반 찜')).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('서버가 꺼져 있을 때 열었어도, 돌아오면 과목과 찜이 스스로 나온다', async () => {
+  const server = startFakeServer({ courses, favorites: [1], failing: ['GET /api/courses', 'GET /api/favorites'] })
+  renderPage(<CourseList />)
+  expect(await screen.findByText('과목을 불러오지 못했어요')).toBeInTheDocument()
+
+  server.failing.delete('GET /api/courses')
+  expect(await screen.findByText(/찜한 과목을 확인하지 못했어요/, undefined, { timeout: 3000 })).toBeInTheDocument()
+  server.failing.delete('GET /api/favorites')
+  await waitFor(async () => expect(await heart('달빛 글쓰기 001분반 찜')).toHaveAttribute('aria-pressed', 'true'), {
+    timeout: 3000,
+  })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  const before = server.requests.length
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  expect(server.requests.slice(before)).not.toContain('GET /api/courses') // 받은 다음에는 자주 묻지 않는다
+  expect(server.requests.slice(before)).not.toContain('GET /api/favorites')
+})
+
 test('빠르게 눌렀다 풀면 누른 순서대로 보내고, 다른 과목은 기다리지 않는다', async () => {
   const server = startFakeServer({ courses })
   renderPage(<CourseList />)

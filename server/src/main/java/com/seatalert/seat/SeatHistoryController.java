@@ -40,7 +40,7 @@ class SeatHistoryController {
 				.map(history -> new SeatRecord(history.getChangedAt(), history.getSeatsBefore(),
 						history.getSeatsAfter()))
 				.toList();
-		// 알림을 받은 학생이 한꺼번에 이 화면을 열어도 DB는 5초에 한 번만 읽는다.
-		return SharedCache.ok(records, Duration.ZERO, Duration.ofSeconds(5));
+		// 알림을 받은 학생이 한꺼번에 이 화면을 열어도 DB는 1초에 한 번쯤만 읽는다.
+		return SharedCache.ok(records, Duration.ZERO, Duration.ofSeconds(1));
 	}
 }

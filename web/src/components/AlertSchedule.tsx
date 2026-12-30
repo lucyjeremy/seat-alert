@@ -1,23 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { changeGrade, fetchAlertSchedule } from '../api/alertSchedule'
 import type { Grade, Period } from '../api/alertSchedule'
 import { formatPeriod } from '../lib/formatPeriod'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { RetryMessage } from './RetryMessage'
 
 const KEY = ['alert-schedule']
 const GRADES: Grade[] = [1, 2, 3, 4]
 
-// 기간이 시작하고 끝나는 것이 화면에도 보이게 1분마다 다시 받아온다.
-const REFRESH_MS = 60_000
-
 // 내 학년을 고르고, 그 학년에게 알림이 오는 날을 보여준다.
 export function AlertSchedule() {
   const queryClient = useQueryClient()
-  const { data, isError, isFetching, refetch } = useQuery({
-    queryKey: KEY,
-    queryFn: fetchAlertSchedule,
-    refetchInterval: REFRESH_MS,
-  })
+  const { data, isError, refetch } = useRefreshingQuery({ queryKey: KEY, queryFn: fetchAlertSchedule })
   const { mutate, isPending, isError: isSaveFailed } = useMutation({
     mutationFn: changeGrade,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
@@ -25,7 +19,7 @@ export function AlertSchedule() {
 
   if (!data) {
     if (!isError) return <div aria-hidden="true" className="h-28" />
-    return <RetryMessage message="알림이 오는 날을 확인하지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
+    return <RetryMessage message="알림이 오는 날을 확인하지 못했어요." onRetry={() => refetch()} />
   }
 
   return (

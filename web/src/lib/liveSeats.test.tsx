@@ -6,6 +6,7 @@ import type { Seat } from '../api/seats'
 import vercel from '../../vercel.json'
 import { makeCourse } from '../test/courses'
 import { getStreamUrl, LIVE_SERVER } from './liveSeats'
+import { getSeatStatus } from './seatStatus'
 import { useCourses } from './useCourses'
 
 // 브라우저의 EventSource 대신 시험이 마음대로 보내고 끊을 수 있는 가짜
@@ -77,10 +78,11 @@ function wait(ms: number) {
   return act(() => vi.advanceTimersByTimeAsync(ms))
 }
 
+function wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+
 function openPage(count = 1) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
   return Array.from({ length: count }, () => renderHook(() => useCourses(), { wrapper }))[0]
 }
 
@@ -105,7 +107,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('바뀐 여석을 받자마자 보여주고, 그동안은 1분마다 받지 않는다', async () => {
+test('바뀐 여석을 받자마자 보여주고, 그동안은 1초마다 받지 않는다', async () => {
   const { result } = openPage()
   await wait(0)
   expect(result.current.data?.[0].seatsLeft).toBe(9)
@@ -151,18 +153,24 @@ test('신호의 시각은 확인하고 있는 과목에만 적고, 뒤로 가지
   expect(result.current.data?.[0]).toMatchObject({ seatsLeft: 3, seatsCheckedAt: newest })
 })
 
-test('연결돼 있어도 서버의 확인이 멈췄으면 1분마다 받기로 돌아간다', async () => {
+test('연결돼 있어도 서버의 확인이 멈췄으면 1초마다 받기로 돌아간다', async () => {
   openPage()
   await wait(0)
   const stoppedAt = at(0)
   FakeEventSource.last.send('seats', { checkedAt: stoppedAt, seats: [seat()] })
 
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 7; i++) {
+    expect(seatRequests).toBe(1) // 2분까지는 믿는다
     await wait(20 * SECOND)
     FakeEventSource.last.send('ping', { checkedAt: stoppedAt })
   }
-  // 4분이 지났다. 2분까지는 믿고, 2분 20초의 신호에서 알아챈 뒤 1분마다 받는다.
-  expect(seatRequests).toBe(2)
+  // 2분 20초의 신호에서 알아챘다. 새 소식이 없는 신호는 여석을 건드리지 않는다. 건드리면 다시 받을 때가 자꾸 미뤄진다.
+  const { dataUpdatedAt } = queryClient.getQueryState(['seats'])!
+  await wait(SECOND / 2)
+  FakeEventSource.last.send('ping', { checkedAt: stoppedAt })
+  expect(queryClient.getQueryState(['seats'])!.dataUpdatedAt).toBe(dataUpdatedAt)
+  await wait(2.5 * SECOND)
+  expect(seatRequests).toBe(4)
   expect(FakeEventSource.all).toHaveLength(1)
 })
 
@@ -172,11 +180,9 @@ test('서버가 아직 확인을 끝낸 적이 없으면 바로 받는 중으로
   FakeEventSource.last.send('seats', { checkedAt: null, seats: [seat({ seatsLeft: 4 })] })
   await wait(0)
   expect(result.current.data?.[0].seatsLeft).toBe(4)
-  for (let i = 0; i < 4; i++) {
-    await wait(16 * SECOND)
-    FakeEventSource.last.send('ping', { checkedAt: null })
-  }
-  expect(seatRequests).toBe(2)
+  FakeEventSource.last.send('ping', { checkedAt: null })
+  await wait(3 * SECOND)
+  expect(seatRequests).toBe(4)
 })
 
 test('먼저 보낸 요청이 연결보다 늦게 오거나 실패해도 새 여석을 덮지 않는다', async () => {
@@ -189,11 +195,11 @@ test('먼저 보낸 요청이 연결보다 늦게 오거나 실패해도 새 여
   await wait(0)
   expect(result.current.data?.[0].seatsLeft).toBe(5)
 
-  await act(async () => result.current.refetch())
+  await act(async () => void result.current.refetch())
   expect(seatRequests).toBe(1) // 바로 받는 중이면 다시 받으라고 해도 서버에 묻지 않는다
 
   FakeEventSource.last.drop()
-  await act(async () => result.current.refetch())
+  await act(async () => void result.current.refetch())
   expect(seatRequests).toBe(2)
   FakeEventSource.last.send('seats', { checkedAt: at(0), seats: [seat({ seatsLeft: 6 })] })
   finish(new Response(null, { status: 500 }))
@@ -215,7 +221,7 @@ test.each([
   FakeEventSource.last.send('seats', { checkedAt: allCheckedAt, seats })
   FakeEventSource.last.send('changes', { checkedAt: allCheckedAt, seats: [seat({ seatsLeft: 0, checkedAt: server(0) })] })
 
-  // Vercel이 5초 전에 받아둔 답. 1번 과목은 그 뒤에 꽉 찼고, 2번 과목은 이 답이 더 새것이다.
+  // Vercel이 갖고 있던 옛 답. 1번 과목은 그 뒤에 꽉 찼고, 2번 과목은 이 답이 더 새것이다.
   const newer = server(5 * SECOND)
   answer = () =>
     Response.json([seat({ seatsLeft: 2, checkedAt: newer }), seat({ courseId: 2, seatsLeft: 7, checkedAt: newer })])
@@ -276,7 +282,7 @@ test('처음부터 아무것도 안 오면 45초 뒤에 닫고, 바로 다시 �
   expect(FakeEventSource.all).toHaveLength(2)
 })
 
-test('다시 거는 때가 화면마다 다르고, 다시 걸 때마다 여석을 또 받지는 않는다', async () => {
+test('다시 거는 때가 화면마다 다르다', async () => {
   vi.mocked(Math.random).mockReturnValue(0.99)
   openPage()
   await wait(0)
@@ -289,9 +295,6 @@ test('다시 거는 때가 화면마다 다르고, 다시 걸 때마다 여석�
     expect(FakeEventSource.all).toHaveLength(2 + i)
     FakeEventSource.last.refuse()
   }
-  expect(seatRequests).toBe(1) // 59초. 1분마다 받는 것 말고는 묻지 않는다
-  await wait(SECOND)
-  expect(seatRequests).toBe(2)
 })
 
 test('되던 연결이 거절당하면 2분은 10초마다, 그 뒤는 점점 뜸하게 다시 건다', async () => {
@@ -299,7 +302,6 @@ test('되던 연결이 거절당하면 2분은 10초마다, 그 뒤는 점점 �
   await wait(0)
   FakeEventSource.last.send('seats', { checkedAt: at(0), seats: [seat()] })
   FakeEventSource.last.refuse()
-  expect(seatRequests).toBe(1) // 서버를 다시 켜는 중일 수 있어서 바로 몰려가지 않는다
 
   for (let i = 1; i <= 12; i++) {
     await wait(10 * SECOND)
@@ -327,15 +329,35 @@ test('되던 연결이 거절당하면 2분은 10초마다, 그 뒤는 점점 �
   expect(FakeEventSource.all).toHaveLength(count + 1) // 한 번 됐으면 처음부터 다시 센다
 })
 
-test('처음부터 연결이 안 되면 뜸하게 다시 걸고, 1분마다 받기는 그대로 한다', async () => {
-  openPage()
+test('처음부터 연결이 안 되면 뜸하게 다시 걸고, 여석은 1초마다 받는다', async () => {
+  const { result } = openPage()
   await wait(0)
   FakeEventSource.last.refuse()
-  await wait(29 * SECOND)
+  answer = () => Response.json([seat({ seatsLeft: 3 })])
+  await wait(1.5 * SECOND)
+  expect(result.current.data?.[0].seatsLeft).toBe(3)
+  await wait(27.5 * SECOND)
   expect(FakeEventSource.all).toHaveLength(1)
-  await wait(31 * SECOND)
+  expect(seatRequests).toBe(30)
+  await wait(SECOND)
   expect(FakeEventSource.all).toHaveLength(2)
-  expect(seatRequests).toBe(2)
+})
+
+test('받은 여석이 그대로여도 확인한 지 5분이 넘으면 지금 자리가 있다고 하지 않는다', async () => {
+  vi.stubGlobal('EventSource', undefined)
+  const stopped = [seat()] // 서버의 확인이 멈춰서 똑같은 답만 온다
+  answer = () => Response.json(stopped)
+  const { result } = renderHook(
+    () => {
+      const { data } = useCourses()
+      return data && getSeatStatus(data[0])
+    },
+    { wrapper },
+  )
+  await wait(4 * MINUTE)
+  expect(result.current).toBe('few')
+  await wait(3 * MINUTE)
+  expect(result.current).toBe('unchecked')
 })
 
 test('브라우저가 이 기능을 모르거나 화면을 떠나면 연결하지 않는다', async () => {

@@ -79,7 +79,7 @@ function MyClasses({ classes, onRemove }: { classes: MyClass[]; onRemove: (myCla
 }
 
 function FreeTimeResult({ classes }: { classes: MyClass[] }) {
-  const { data: allCourses, isError, isFetching, refetch } = useCourses()
+  const { data: allCourses, isError, refetch } = useCourses()
   const favorites = useFavorites()
   const [showUnchecked, setShowUnchecked] = useState(false)
 
@@ -93,10 +93,7 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
         title="과목을 불러오지 못했어요"
         description="인터넷 연결을 확인하고 다시 불러와 주세요."
         actionLabel="다시 불러오기"
-        onAction={() => {
-          refetch()
-          favorites.reload()
-        }}
+        onAction={() => Promise.all([refetch(), favorites.reload()])}
       />
     )
   }
@@ -115,7 +112,6 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
       {isError && (
         <RetryMessage
           message="지금 여석을 확인하지 못했어요. 마지막으로 받은 목록이에요."
-          isFetching={isFetching}
           onRetry={() => refetch()}
         />
       )}

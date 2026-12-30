@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchAlertSwitch, LoginRequiredError, logout } from '../api/admin'
 import { ADMIN_QUERY } from '../lib/adminQuery'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { AdminInquiries } from './AdminInquiries'
 import { AdminLogin } from './AdminLogin'
 import { AdminNotices } from './AdminNotices'
@@ -11,13 +12,19 @@ import { Notice } from './Notice'
 // 주소 뒤에 /admin을 붙이면 나오는 관리자 화면
 export function AdminPage() {
   const queryClient = useQueryClient()
-  const alerts = useQuery({ queryKey: ['admin', 'alerts'], queryFn: fetchAlertSwitch, ...ADMIN_QUERY })
+  const alerts = useRefreshingQuery({ queryKey: ['admin', 'alerts'], queryFn: fetchAlertSwitch, ...ADMIN_QUERY })
   const leave = useMutation({
     mutationFn: logout,
     onSuccess: () => queryClient.resetQueries({ queryKey: ['admin'] }), // 받아둔 것까지 모두 비운다
   })
 
   const needsLogin = alerts.error instanceof LoginRequiredError
+
+  function showAdmin() {
+    // 쓰던 글이 있으면 남겨두고 새로 받기만 한다. 받아둔 것이 없으면 '로그인해야 한다'던 실패까지 지우고 처음부터 받는다.
+    if (alerts.data) queryClient.refetchQueries({ queryKey: ['admin'] })
+    else queryClient.resetQueries({ queryKey: ['admin'] })
+  }
 
   return (
     <main className="mx-auto max-w-xl px-5 py-12">
@@ -40,7 +47,7 @@ export function AdminPage() {
         </p>
       )}
 
-      {needsLogin && <AdminLogin onLogin={() => queryClient.refetchQueries({ queryKey: ['admin'] })} />}
+      {needsLogin && <AdminLogin onLogin={showAdmin} />}
 
       {alerts.data ? (
         // 쓰는 도중에 로그인이 끝나도 쓰던 공지와 답변이 사라지지 않게, 지우지 않고 가려만 둔다.

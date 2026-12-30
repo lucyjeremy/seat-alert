@@ -107,11 +107,7 @@ test('여석이 바뀌면 새로고침하지 않아도 5초 안에 화면이 바
   await changeSeats(request, id, 2)
   await expect(page.getByText('얼마 안 남음')).toBeVisible({ timeout: 5_000 })
 
-  // 자리가 난 것을 자리 기록으로 받아 둔 다음에 채운다. 그 기록은 1분 뒤에야 다시 받는다.
-  await expect(async () => {
-    await page.reload()
-    await expect(page.getByText('2자리 · 아직 있어요')).toBeVisible({ timeout: 2_000 })
-  }).toPass()
+  await expect(page.getByText('2자리 · 아직 있어요')).toBeVisible()
   await changeSeats(request, id, 0)
   await expect(page.getByText('자리 없음')).toBeVisible({ timeout: 5_000 })
   await expect(page.getByText('아직 있어요')).toBeHidden() // 자리 기록도 같이 맞는다

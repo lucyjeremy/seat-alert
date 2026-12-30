@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { type AdminDay, type AdminStatus, fetchAdminStatus } from '../api/admin'
 import { ADMIN_QUERY } from '../lib/adminQuery'
 import { describeHealth } from '../lib/describeHealth'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { RetryMessage } from './RetryMessage'
 
 const DAY = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' })
@@ -88,7 +88,7 @@ type AdminStatusSectionProps = {
 
 // 서버가 여석을 잘 확인하고 있는지 보여준다. 이걸 못 불러와도 children(멈춤 스위치)은 쓸 수 있다.
 export function AdminStatusSection({ children }: AdminStatusSectionProps) {
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const { data, isError, refetch } = useRefreshingQuery({
     queryKey: ['admin', 'status'],
     queryFn: fetchAdminStatus,
     ...ADMIN_QUERY,
@@ -99,11 +99,10 @@ export function AdminStatusSection({ children }: AdminStatusSectionProps) {
       {isError && (
         <RetryMessage
           message={data ? '새 숫자를 불러오지 못해서 전 숫자를 보여주고 있어요.' : '확인 기록을 불러오지 못했어요.'}
-          isFetching={isFetching}
           onRetry={() => refetch()}
         />
       )}
-      {isPending && <div role="status" aria-label="확인 기록을 불러오는 중이에요" className="mt-6 h-48 rounded-2xl bg-white" />}
+      {!data && !isError && <div role="status" aria-label="확인 기록을 불러오는 중이에요" className="mt-6 h-48 rounded-2xl bg-white" />}
       {data && <Summary status={data} />}
       {children}
       {data && <DayTable days={data.days} />}

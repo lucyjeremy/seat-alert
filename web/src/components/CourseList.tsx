@@ -18,7 +18,7 @@ const VIEWS = [
 ]
 
 export function CourseList() {
-  const { data: allCourses, isError, isFetching, refetch } = useCourses()
+  const { data: allCourses, isError, refetch } = useCourses()
   const favorites = useFavorites()
   const [filter, setFilter] = useState(() => readFilter(window.location.search))
   const [view, setView] = useCourseView()
@@ -41,10 +41,7 @@ export function CourseList() {
         title="과목을 불러오지 못했어요"
         description="인터넷 연결을 확인하고 다시 불러와 주세요."
         actionLabel="다시 불러오기"
-        onAction={() => {
-          refetch()
-          favorites.reload()
-        }}
+        onAction={() => Promise.all([refetch(), favorites.reload()])}
       />
     )
   }
@@ -75,16 +72,11 @@ export function CourseList() {
       {isError && (
         <RetryMessage
           message="지금 여석을 확인하지 못했어요. 마지막으로 받은 목록이에요."
-          isFetching={isFetching}
           onRetry={() => refetch()}
         />
       )}
       {favorites.isLoadFailed && (
-        <RetryMessage
-          message="찜한 과목을 확인하지 못했어요."
-          isFetching={favorites.isFetching}
-          onRetry={() => favorites.reload()}
-        />
+        <RetryMessage message="찜한 과목을 확인하지 못했어요." onRetry={() => favorites.reload()} />
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">

@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchAdminNotices, removeNotice, saveNotice } from '../api/admin'
 import type { Announcement } from '../api/notices'
 import { ADMIN_QUERY } from '../lib/adminQuery'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { NoticeEditor } from './NoticeEditor'
 import { RetryMessage } from './RetryMessage'
 import { Button } from './ui/Button'
@@ -13,7 +14,7 @@ const LINK_BUTTON = 'h-11 cursor-pointer text-sm font-medium underline underline
 
 // 관리자 화면의 공지 목록과 글쓰기
 export function AdminNotices() {
-  const { data: notices, isError, isFetching, refetch } = useQuery({ queryKey, queryFn: fetchAdminNotices, ...ADMIN_QUERY })
+  const { data: notices, isError, refetch } = useRefreshingQuery({ queryKey, queryFn: fetchAdminNotices, ...ADMIN_QUERY })
   // undefined: 안 쓰는 중, null: 새 공지를 쓰는 중, 공지: 그 공지를 고치는 중
   const [editing, setEditing] = useState<Announcement | null>()
 
@@ -27,7 +28,7 @@ export function AdminNotices() {
           </button>
         )}
       </div>
-      {isError && <RetryMessage message="공지를 불러오지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />}
+      {isError && <RetryMessage message="공지를 불러오지 못했어요." onRetry={() => refetch()} />}
 
       {editing !== undefined ? (
         <NoticeForm notice={editing} onClose={() => setEditing(undefined)} />
@@ -129,7 +130,7 @@ function NoticeForm({ notice, onClose }: { notice: Announcement | null; onClose:
           그만두기
         </button>
       </div>
-      <p className="mt-2 text-sm text-sub">올리면 1분 안에 모두에게 보여요.</p>
+      <p className="mt-2 text-sm text-sub">올리면 몇 초 안에 모두에게 보여요.</p>
       {save.error && (
         <p role="alert" className="mt-2 text-sm text-warn">
           올리지 못했어요. 쓴 글은 그대로 있으니 다시 눌러주세요.
