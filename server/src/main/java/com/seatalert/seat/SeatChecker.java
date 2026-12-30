@@ -34,6 +34,7 @@ public class SeatChecker {
 	private final CourseRepository courseRepository;
 	private final SeatSource seatSource;
 	private final SeatRecorder seatRecorder;
+	private final SeatStream seatStream;
 	private final SeatAlerter seatAlerter;
 	private final DailyStatRepository dailyStatRepository;
 	private final Duration unknownAfter;
@@ -47,15 +48,19 @@ public class SeatChecker {
 	// 자리는 났는데 DB가 막혀서 아직 못 알린 것. 다음 확인 때 다시 알린다.
 	private List<SeatChange> notAlerted = List.of();
 
+	// 바로 앞의 확인에서도 열린 화면에 못 보냈는지
+	private boolean streamFailing;
+
 	// 확인이 마지막으로 끝까지 돈 시각. 서버를 켠 때부터 센다.
 	private volatile Instant lastRunAt = Instant.now();
 
 	SeatChecker(CourseRepository courseRepository, SeatSource seatSource, SeatRecorder seatRecorder,
-			SeatAlerter seatAlerter, DailyStatRepository dailyStatRepository,
+			SeatStream seatStream, SeatAlerter seatAlerter, DailyStatRepository dailyStatRepository,
 			@Value("${seat-alert.unknown-after}") Duration unknownAfter) {
 		this.courseRepository = courseRepository;
 		this.seatSource = seatSource;
 		this.seatRecorder = seatRecorder;
+		this.seatStream = seatStream;
 		this.seatAlerter = seatAlerter;
 		this.dailyStatRepository = dailyStatRepository;
 		this.unknownAfter = unknownAfter;
@@ -69,6 +74,7 @@ public class SeatChecker {
 		findUnknown(courses, seats);
 
 		List<SeatChange> openings = save(courses, seats).stream().filter(SeatChange::isOpening).toList();
+		showOnScreens(courses, seats);
 		for (SeatChange opening : openings) {
 			log.info("자리가 났어요: {} {}분반, 0 -> {}", opening.courseName(), opening.section(), opening.after());
 		}
@@ -103,6 +109,21 @@ public class SeatChecker {
 		}
 		seatRecorder.saveCheckedAt(same);
 		return seatRecorder.save(changed);
+	}
+
+	// 열린 화면에 바로 보낸다. 여기서 실패해도 알림은 꼭 나가야 한다.
+	// 새 여석은 이미 저장돼서, 여기서 멈추면 다음 확인 때는 바뀐 것이 없어 보여 알림이 영영 안 간다.
+	private void showOnScreens(List<Course> courses, Map<Long, Integer> seats) {
+		try {
+			seatStream.publish(courses, seats, unknown, Instant.now());
+			streamFailing = false;
+		}
+		catch (RuntimeException e) {
+			if (!streamFailing) {
+				log.error("바뀐 여석을 열린 화면에 보내지 못했어요", e);
+			}
+			streamFailing = true;
+		}
 	}
 
 	private AlertResult alert(List<SeatChange> openings, Map<Long, Integer> seats) {
