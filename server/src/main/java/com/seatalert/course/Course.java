@@ -26,6 +26,8 @@ public class Course {
 	private int capacity; // 정원
 	private int seatsLeft; // 여석
 	private Instant seatsCheckedAt; // 여석을 마지막으로 제대로 읽은 시각
+	private boolean seatsOutdated; // 아무도 찜하지 않아서 한동안 확인을 쉬었으면 true
+	private Instant unwatchedAt; // 마지막 한 명이 하트를 뺀 시각('모두 지우기'는 안 적는다). CourseRepository.markOutdated에서만 본다.
 
 	@Embedded
 	private CourseDetails details = CourseDetails.EMPTY;
@@ -91,6 +93,10 @@ public class Course {
 		return seatsCheckedAt;
 	}
 
+	public boolean isSeatsOutdated() {
+		return seatsOutdated;
+	}
+
 	public CourseDetails getDetails() {
 		return details;
 	}
@@ -104,5 +110,6 @@ public class Course {
 	public void updateSeats(int seatsLeft, Instant checkedAt) {
 		this.seatsLeft = seatsLeft;
 		this.seatsCheckedAt = checkedAt;
+		this.seatsOutdated = false;
 	}
 }

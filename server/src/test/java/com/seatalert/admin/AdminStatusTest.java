@@ -56,10 +56,12 @@ class AdminStatusTest {
 	@Test
 	void 날마다_더한_숫자를_오늘부터_거꾸로_보여준다() throws Exception {
 		LocalDate today = LocalDate.now(ClockConfig.KOREA);
-		dailyStatRepository.addCheck(today, 0, 3, 1);
-		dailyStatRepository.addCheck(today, 1, 2, 0);
-		dailyStatRepository.addCheck(today.minusDays(6), 0, 7, 0);
-		dailyStatRepository.addCheck(today.minusDays(7), 0, 99, 0); // 7일보다 오래돼서 안 보인다
+		dailyStatRepository.addCheck(today, 0);
+		dailyStatRepository.addAlerts(today, 3, 1);
+		dailyStatRepository.addCheck(today, 1);
+		dailyStatRepository.addAlerts(today, 2, 0);
+		dailyStatRepository.addAlerts(today.minusDays(6), 7, 0);
+		dailyStatRepository.addAlerts(today.minusDays(7), 99, 0); // 7일보다 오래돼서 안 보인다
 
 		getStatus().andExpect(jsonPath("$.days[0].date").value(today.toString()))
 				.andExpect(jsonPath("$.days[0].checks").value(2))

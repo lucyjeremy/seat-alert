@@ -66,7 +66,7 @@ class SeatStream {
 	@PostConstruct
 	void start() {
 		load();
-		// @Scheduled는 쓰지 않는다. 스레드가 하나뿐이라 알림을 보내는 동안 같이 멈춘다.
+		// @Scheduled는 쓰지 않는다. 스레드가 하나뿐이라 여석 확인이 길어지면 같이 멈춘다.
 		pingThread = Thread.ofVirtual().name("seat-stream-ping").start(this::pingForever);
 	}
 

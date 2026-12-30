@@ -1,5 +1,6 @@
 package com.seatalert.push;
 
-// 알림을 받을 수 있는 기기. grade는 아직 고르지 않았으면 null이다.
-record Recipient(PushSubscription subscription, Integer grade) {
+// 과목 하나를 찜한 기기 하나. grade는 아직 고르지 않았으면, subscription은 알림을 안 켰으면 null이다.
+record Recipient(Long favoriteId, Long courseId, String courseName, String section, Integer grade,
+		PushSubscription subscription) {
 }

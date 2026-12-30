@@ -9,6 +9,7 @@ import java.security.KeyPairGenerator;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -33,6 +34,7 @@ class WebPushSenderTest {
 	private final Map<String, Integer> received = new ConcurrentHashMap<>(); // 주소별로 받은 횟수
 	private final Map<String, List<Integer>> answers = new ConcurrentHashMap<>(); // 주소별로 차례대로 할 답
 
+	private volatile Duration answerDelay = Duration.ofMillis(30); // 가짜 회사가 답하기까지 걸리는 시간
 	private HttpServer server;
 	private WebPushSender sender;
 	private String phoneKey;
@@ -54,9 +56,13 @@ class WebPushSenderTest {
 		});
 		server.start();
 
-		KeyPair keys = createKeys();
-		sender = new WebPushSender(encodePublic(keys), encodePrivate(keys), "https://example.com");
+		sender = createSender(Duration.ofMinutes(1));
 		phoneKey = encodePublic(createKeys());
+	}
+
+	private static WebPushSender createSender(Duration maxWait) throws Exception {
+		KeyPair keys = createKeys();
+		return new WebPushSender(encodePublic(keys), encodePrivate(keys), "https://example.com", maxWait);
 	}
 
 	@AfterEach
@@ -90,6 +96,23 @@ class WebPushSenderTest {
 	}
 
 	@Test
+	void 회사가_답을_안_해서_줄이_길어지면_오래_기다리지_않고_포기한다() throws Exception {
+		answerDelay = Duration.ofSeconds(2);
+		sender = createSender(Duration.ofMillis(300));
+
+		List<Future<Result>> results = new ArrayList<>();
+		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+			for (int i = 0; i < WebPushSender.MAX_AT_ONCE + 5; i++) {
+				String path = "/phone" + i;
+				results.add(executor.submit(() -> send(path)));
+			}
+		}
+
+		assertThat(results).filteredOn(result -> result.resultNow() == Result.FAILED).hasSize(5);
+		assertThat(received).hasSize(WebPushSender.MAX_AT_ONCE);
+	}
+
+	@Test
 	void 없어진_주소와_거절당한_알림은_다시_보내지_않는다() {
 		answers.put("/gone", List.of(410));
 		answers.put("/refused", List.of(403));
@@ -105,9 +128,9 @@ class WebPushSenderTest {
 		return sender.send(new PushSubscription(1L, address, phoneKey, auth), new PushMessage("seat-1", "{}"));
 	}
 
-	private static void pause() throws IOException {
+	private void pause() throws IOException {
 		try {
-			Thread.sleep(30);
+			Thread.sleep(answerDelay);
 		}
 		catch (InterruptedException e) {
 			throw new IOException(e);

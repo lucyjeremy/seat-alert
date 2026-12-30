@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,16 +30,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
+import com.seatalert.favorite.FavoriteRepository;
 import com.seatalert.favorite.FavoriteService;
 import com.seatalert.push.PushSender.Result;
 import com.seatalert.registration.RegistrationPeriodRepository;
 import com.seatalert.seat.SeatChange;
+import com.seatalert.stats.DailyStatRepository;
 
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.json.JsonMapper;
@@ -70,13 +74,33 @@ class SeatAlertTest {
 	private AlertSwitchRepository alertSwitchRepository;
 
 	@Autowired
+	private FavoriteRepository favoriteRepository;
+
+	@Autowired
+	private DailyStatRepository dailyStatRepository;
+
+	@Autowired
 	private JsonMapper jsonMapper;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	// 누구에게 보낼지 정하고, 뒤에 맡기지 않고 바로 보낸다. 테스트가 끝나면 되돌릴 데이터는 다른 스레드에서 안 보이기 때문이다.
+	private interface Alerter {
+
+		AlertResult alert(List<SeatChange> openings, Map<Long, Integer> seats);
+
+		default AlertResult alert(List<SeatChange> openings) {
+			return alert(openings, openings.stream().collect(Collectors.toMap(SeatChange::courseId, SeatChange::after)));
+		}
+	}
 
 	private final List<String> sentTo = new CopyOnWriteArrayList<>();
 	private final List<String> sentJson = new CopyOnWriteArrayList<>();
 	private final Map<String, Result> results = new HashMap<>(); // 적지 않은 주소는 SENT
 
-	private SeatAlerter alerter;
+	private Alerter alerter;
+	private SeatAlerter sender;
 	private Course course;
 	private final String myPhone = UUID.randomUUID().toString();
 	private final String otherPhone = UUID.randomUUID().toString();
@@ -84,15 +108,17 @@ class SeatAlertTest {
 	@BeforeEach
 	void setUp() {
 		course = courseRepository.findAll().getFirst();
+		sender = new SeatAlerter(null, subscriptionRepository, dailyStatRepository, this::fakeSend);
 		alerter = alerterAt("2026-08-20T10:00"); // 모든 학년이 신청하는 날
 	}
 
 	// 지금이 now인 것처럼 알림을 보낸다.
-	private SeatAlerter alerterAt(String now) {
+	private Alerter alerterAt(String now) {
 		ZoneId korea = ZoneId.of("Asia/Seoul");
 		Clock clock = Clock.fixed(LocalDateTime.parse(now).atZone(korea).toInstant(), korea);
-		return new SeatAlerter(subscriptionRepository, periodRepository, alertSwitchRepository, this::fakeSend,
-				jsonMapper, clock);
+		AlertPlanner planner = new AlertPlanner(subscriptionRepository, favoriteRepository, periodRepository,
+				alertSwitchRepository, jsonMapper, clock);
+		return (openings, seatsLeft) -> sender.sendAll(planner.plan(openings, seatsLeft));
 	}
 
 	private Result fakeSend(PushSubscription subscription, PushMessage message) {
@@ -112,7 +138,7 @@ class SeatAlertTest {
 		subscribe(otherPhone, PUSH + "other").andExpect(status().isNoContent());
 		favoriteService.add(favoriteOnly, course.getId());
 
-		alerter.alert(List.of(opening()));
+		assertThat(alerter.alert(List.of(opening()))).isEqualTo(new AlertResult(1, 0)); // 찜만 한 기기는 실패로도 세지 않는다
 
 		assertThat(sentTo).containsExactly(PUSH + "mine");
 		assertThat(sentJson.getFirst()).contains("자리가 났어요", course.getName(), course.getSection() + "분반", "여석 2",
@@ -130,8 +156,8 @@ class SeatAlertTest {
 
 		assertThat(result).isEqualTo(new AlertResult(0, 1)); // 없어진 주소는 실패로 세지 않는다
 
-		assertThat(subscriptionRepository.findRecipients(course.getId()))
-				.extracting(recipient -> recipient.subscription().getEndpoint()).containsExactly(PUSH + "busy");
+		assertThat(subscriptionRepository.findAll()).extracting(PushSubscription::getEndpoint)
+				.containsExactly(PUSH + "busy");
 	}
 
 	@Test
@@ -236,6 +262,137 @@ class SeatAlertTest {
 	}
 
 	@Test
+	void 신청_전에_난_자리는_신청이_시작될_때_남아_있으면_한_번만_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+		changeGrade(myPhone, "3");
+		favoriteService.add(otherPhone, course.getId()); // 찜만 하고 알림은 안 켠 기기
+		changeGrade(otherPhone, "3");
+
+		assertThat(alerterAt("2026-08-18T08:50").alert(List.of(opening())).sent()).isZero();
+		assertThat(checkAt("2026-08-18T08:59", 2).sent()).isZero();
+		assertThat(checkAt("2026-08-18T09:00", 1)).isEqualTo(new AlertResult(1, 0));
+		assertThat(sentJson.getFirst()).contains("지금 신청할 수 있어요", course.getName(), "여석 1", "09:00 확인", "폐강, 탈락");
+
+		assertThat(checkAt("2026-08-18T09:01", 1).sent()).isZero();
+		assertThat(checkAt("2026-08-20T09:00", 1).sent()).isZero();
+	}
+
+	@Test
+	void 먼저_신청하는_학년의_날에_난_자리는_다른_학년에게_그_학년의_날에_알린다() throws Exception {
+		String unknownGrade = UUID.randomUUID().toString();
+		turnOn(myPhone, "third");
+		changeGrade(myPhone, "3");
+		turnOn(otherPhone, "first");
+		changeGrade(otherPhone, "1");
+		turnOn(unknownGrade, "unknown");
+
+		alerterAt("2026-08-18T10:00").alert(List.of(opening()));
+		assertThat(sentTo).containsExactly(PUSH + "third");
+		checkAt("2026-08-19T09:00", 2);
+		assertThat(sentTo).containsExactly(PUSH + "third", PUSH + "first");
+		checkAt("2026-08-20T09:00", 2);
+		assertThat(sentTo).containsExactly(PUSH + "third", PUSH + "first", PUSH + "unknown");
+	}
+
+	@Test
+	void 신청이_시작될_때_자리가_다_찼으면_안_알리고_못_읽었으면_읽힐_때까지_기다린다() throws Exception {
+		turnOn(myPhone, "mine");
+		alerterAt("2026-08-20T08:50").alert(List.of(opening()));
+
+		// 이번에 못 읽은 과목은 여석에 들어 있지 않다.
+		assertThat(alerterAt("2026-08-20T09:00").alert(List.of(), Map.of()).sent()).isZero();
+		assertThat(checkAt("2026-08-20T09:01", 2).sent()).isEqualTo(1);
+
+		alerterAt("2026-08-20T18:00").alert(List.of(opening()));
+		assertThat(checkAt("2026-09-01T08:00", 0).sent()).isZero();
+		assertThat(checkAt("2026-09-01T08:01", 2).sent()).isZero(); // 새로 난 자리면 openings로 따로 들어온다
+	}
+
+	@Test
+	void 신청이_시작되는_순간에_또_난_자리도_한_번만_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+		alerterAt("2026-08-20T08:50").alert(List.of(opening()));
+
+		assertThat(alerterAt("2026-08-20T09:00").alert(List.of(opening())).sent()).isEqualTo(1);
+		assertThat(sentJson.getFirst()).contains("자리가 났어요");
+		assertThat(checkAt("2026-08-20T09:01", 2).sent()).isZero();
+	}
+
+	@Test
+	void 자리가_난_뒤에_찜했거나_찜을_풀었으면_신청이_시작돼도_알리지_않는다() throws Exception {
+		turnOn(myPhone, "mine");
+		alerterAt("2026-08-20T08:50").alert(List.of(opening()));
+		turnOn(otherPhone, "late"); // 자리가 있는 것을 보고 찜했다
+		favoriteService.remove(myPhone, course.getId());
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+	}
+
+	@Test
+	void 자리가_난_뒤에_알림을_켜도_신청이_시작되면_알린다() throws Exception {
+		favoriteService.add(myPhone, course.getId());
+		alerterAt("2026-08-20T08:50").alert(List.of(opening()));
+		subscribe(myPhone, PUSH + "mine");
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isEqualTo(1);
+	}
+
+	@Test
+	void 멈춘_동안_난_자리와_멈춘_동안_신청이_시작된_자리는_나중에_보내지_않는다() throws Exception {
+		turnOn(myPhone, "mine");
+
+		alertSwitchRepository.get().change(true, Instant.now());
+		alerterAt("2026-08-20T08:40").alert(List.of(opening()));
+		alertSwitchRepository.get().change(false, Instant.now());
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+
+		alerterAt("2026-08-31T10:00").alert(List.of(opening()));
+		alertSwitchRepository.get().change(true, Instant.now());
+		assertThat(checkAt("2026-09-01T08:00", 2).sent()).isZero();
+		alertSwitchRepository.get().change(false, Instant.now());
+		assertThat(checkAt("2026-09-01T08:01", 2).sent()).isZero();
+	}
+
+	@Test
+	void 기다리던_자리가_다_찬_뒤에_멈춘_동안_또_난_자리도_나중에_보내지_않는다() throws Exception {
+		turnOn(myPhone, "mine");
+		alerterAt("2026-08-20T08:00").alert(List.of(opening()));
+		checkAt("2026-08-20T08:10", 0);
+
+		alertSwitchRepository.get().change(true, Instant.now());
+		alerterAt("2026-08-20T08:20").alert(List.of(opening()));
+		alertSwitchRepository.get().change(false, Instant.now());
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isZero();
+	}
+
+	@Test
+	void 멈췄다가_다시_켜도_멈추기_전에_나서_남아_있는_자리는_신청이_시작되면_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+		alerterAt("2026-08-20T08:00").alert(List.of(opening()));
+
+		alertSwitchRepository.get().change(true, Instant.now());
+		checkAt("2026-08-20T08:10", 2);
+		alertSwitchRepository.get().change(false, Instant.now());
+
+		assertThat(checkAt("2026-08-20T09:00", 2).sent()).isEqualTo(1);
+	}
+
+	@Test
+	void 자리가_난_뒤에_신청_날짜를_넣어도_신청이_시작되면_알린다() throws Exception {
+		turnOn(myPhone, "mine");
+
+		alerterAt("2027-02-01T10:00").alert(List.of(opening())); // 넣어둔 기간은 모두 지났다
+		jdbcTemplate.update("""
+				insert into registration_period (semester, name, starts_at, ends_at, min_grade, max_grade, alerts)
+				values ('시험', '2차', '2027-02-18 09:00', '2027-02-18 17:00', 1, 4, true)
+				""");
+
+		assertThat(checkAt("2027-02-18T08:59", 2).sent()).isZero();
+		assertThat(checkAt("2027-02-18T09:00", 2).sent()).isEqualTo(1);
+	}
+
+	@Test
 	void 조건이_있는_날에는_알림에도_조건을_적는다() throws Exception {
 		turnOn(myPhone, "mine");
 		changeGrade(myPhone, "3");
@@ -294,6 +451,11 @@ class SeatAlertTest {
 	@Test
 	void 열쇠가_없으면_알림을_켤_수_없다고_알려준다() throws Exception {
 		mockMvc.perform(get("/api/push/public-key")).andExpect(status().isServiceUnavailable());
+	}
+
+	// 새로 난 자리 없이 여석만 확인했을 때
+	private AlertResult checkAt(String now, int seatsLeft) {
+		return alerterAt(now).alert(List.of(), Map.of(course.getId(), seatsLeft));
 	}
 
 	private SeatChange opening() {

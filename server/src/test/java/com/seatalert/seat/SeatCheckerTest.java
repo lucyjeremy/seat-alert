@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -39,7 +40,6 @@ import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
 import com.seatalert.favorite.FavoriteRepository;
 import com.seatalert.favorite.FavoriteService;
-import com.seatalert.push.AlertResult;
 import com.seatalert.push.SeatAlerter;
 import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStat;
@@ -122,6 +122,13 @@ class SeatCheckerTest {
 		seatChecker.check(); // 못 읽고 있던 기록도 지운다
 	}
 
+	// DB에 적힌 대로 다시 읽는다. 한꺼번에 고치는 SQL은 이미 읽어둔 과목을 바꾸지 않는다.
+	private void reload() {
+		entityManager.flush();
+		entityManager.clear();
+		full = courseRepository.findById(full.getId()).orElseThrow();
+	}
+
 	private SeatChecker createChecker(SeatSource source, Duration unknownAfter) {
 		return new SeatChecker(courseRepository, source, seatRecorder, seatStream, seatAlerter, dailyStatRepository,
 				unknownAfter);
@@ -155,21 +162,166 @@ class SeatCheckerTest {
 	}
 
 	@Test
+	void 아무도_안_보는_동안_난_자리는_새_자리로_착각하지_않는다() {
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(3)));
+		favoriteRepository.deleteAllInBatch();
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+		reload();
+		assertThat(full.getSeatsLeft()).isEqualTo(5);
+		// 언제 난 자리인지 모르니 '0에서 늘었다'가 아니라 지금 여석만 남긴다.
+		assertThat(seatHistoryRepository.findAll()).filteredOn(record -> record.getSeatsAfter() == 5)
+				.singleElement().returns(5, SeatHistory::getSeatsBefore);
+
+		// 다시 확인하기 시작한 뒤에 나는 자리는 찾는다.
+		fakeSeatSource.changeSeats(full.getId(), 0);
+		seatChecker.check();
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 1);
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
+	void 쉬었다가_다시_확인했을_때_여석이_그대로여도_그다음에_난_자리는_찾는다() {
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(3)));
+		favoriteRepository.deleteAllInBatch();
+		reload();
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+		reload();
+		assertThat(seatHistoryRepository.countByCourseId(full.getId())).isZero();
+		fakeSeatSource.changeSeats(full.getId(), 1);
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
+	void 하트를_뺀_지_오래된_과목을_다시_찜해도_그사이에_난_자리를_새_자리로_착각하지_않는다() {
+		Instant longAgo = Instant.now().minus(Duration.ofDays(3));
+		full.updateSeats(0, longAgo);
+		favoriteRepository.deleteAllInBatch();
+		courseRepository.flush();
+		courseRepository.markUnwatched(full.getId(), longAgo);
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+	}
+
+	@Test
+	void 쉬는_동안_자리가_다_찼으면_언제_찼는지_모른다고_기록한다() {
+		full.updateSeats(3, Instant.now().minus(Duration.ofDays(3)));
+		favoriteRepository.deleteAllInBatch();
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 0);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+		assertThat(seatHistoryRepository.findAll()).filteredOn(record -> record.getSeatsAfter() == 0)
+				.singleElement().returns(0, SeatHistory::getSeatsBefore);
+	}
+
+	@Test
+	void 쉬었다가_다시_확인했을_때_자리가_그대로_있어도_쉬었다고_기록한다() {
+		full.updateSeats(1, Instant.now().minus(Duration.ofDays(3)));
+		favoriteRepository.deleteAllInBatch();
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 1);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		// 그사이에 다 찼다가 다시 났을 수도 있어서, 자리가 계속 있었다고 하면 안 된다.
+		assertThat(seatChecker.check().openings()).isEmpty();
+		assertThat(seatHistoryRepository.findAll()).filteredOn(record -> record.getSeatsAfter() == 1)
+				.singleElement().returns(1, SeatHistory::getSeatsBefore);
+	}
+
+	// 확인한 시각은 여석이 그대로면 가끔만 적는다. 그래서 확인하는 간격(시험에서는 1일)보다 조금 오래됐어도 쉰 것이 아니다.
+	@Test
+	void 하트를_뺐다가_바로_다시_누르면_그사이에_난_자리를_알린다() {
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(1).plusSeconds(30)));
+		favoriteRepository.deleteAllInBatch();
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
+	void 여석을_오래_못_읽던_중에_하트를_뺐다가_바로_다시_눌러도_그사이에_난_자리를_알린다() {
+		String phone = UUID.randomUUID().toString();
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(3)));
+		favoriteRepository.deleteAllInBatch();
+		favoriteRepository.flush();
+		favoriteService.add(phone, full.getId());
+		courseRepository.flush();
+		entityManager.createQuery("update Course c set c.seatsOutdated = false").executeUpdate(); // 계속 찜하고 있던 것으로 만든다
+		reload();
+
+		favoriteService.remove(phone, full.getId());
+		favoriteService.add(phone, full.getId());
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
+	void 찜하지_않은_과목의_하트를_풀라고_해도_쉰_과목인_것을_잊지_않는다() {
+		String phone = UUID.randomUUID().toString();
+		favoriteService.add(phone, open.getId()); // 기기를 저장해 둔다
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(3)));
+		courseRepository.flush();
+		entityManager.createQuery("delete from Favorite f where f.courseId = :id").setParameter("id", full.getId())
+				.executeUpdate();
+
+		favoriteService.remove(phone, full.getId());
+		favoriteService.add(phone, full.getId());
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+
+		assertThat(seatChecker.check().openings()).isEmpty();
+	}
+
+	@Test
+	void 서버가_오래_꺼져_있던_동안_난_자리는_누가_새로_찜해도_알린다() {
+		full.updateSeats(0, Instant.now().minus(Duration.ofDays(3)));
+		reload();
+		fakeSeatSource.changeSeats(full.getId(), 5);
+		favoriteService.add(UUID.randomUUID().toString(), full.getId());
+		reload();
+
+		assertThat(seatChecker.check().openings()).hasSize(1);
+	}
+
+	@Test
 	void DB가_막혀서_못_알린_자리는_다음_확인_때_다시_알린다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
-		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(new AlertResult(1, 0));
+		when(blocked.alert(anyList(), any())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(1);
 		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, seatStream, blocked,
 				dailyStatRepository, UNKNOWN_AFTER);
 
 		fakeSeatSource.changeSeats(full.getId(), 3);
-		assertThat(checker.check().sentAlerts()).isZero();
+		assertThat(checker.check().alerts()).isZero();
 
 		fakeSeatSource.changeSeats(full.getId(), 2); // 그사이 한 자리가 찼다
-		assertThat(checker.check().sentAlerts()).isEqualTo(1);
-		verify(blocked).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 2));
+		assertThat(checker.check().alerts()).isEqualTo(1);
+		// 이번에 읽은 여석도 모두 넘긴다. 신청할 날을 기다리던 알림이 그것을 보고 나간다.
+		verify(blocked).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 2),
+				eq(Map.of(full.getId(), 2, open.getId(), open.getSeatsLeft())));
 
 		checker.check(); // 알린 다음에는 또 알리지 않는다
-		verify(blocked).alert(List.of());
+		verify(blocked).alert(eq(List.of()), any());
 	}
 
 	@Test
@@ -177,7 +329,7 @@ class SeatCheckerTest {
 		SeatStream broken = mock(SeatStream.class);
 		doThrow(new IllegalStateException("화면에 보내기 실패")).when(broken).publish(any(), any(), any(), any());
 		SeatAlerter alerter = mock(SeatAlerter.class);
-		when(alerter.alert(anyList())).thenReturn(new AlertResult(1, 0));
+		when(alerter.alert(anyList(), any())).thenReturn(1);
 		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, broken, alerter,
 				dailyStatRepository, UNKNOWN_AFTER);
 
@@ -187,12 +339,12 @@ class SeatCheckerTest {
 		logger.addAppender(logs);
 		try {
 			fakeSeatSource.changeSeats(full.getId(), 3);
-			assertThat(checker.check().sentAlerts()).isEqualTo(1);
+			assertThat(checker.check().alerts()).isEqualTo(1);
 
-			// 1,000명에게 알리는 데 몇 초가 걸린다. 화면이 그만큼 늦지 않게 먼저 보낸다.
+			// 누구에게 알릴지 정하다가 DB가 느려져도 화면은 늦지 않게 먼저 보낸다.
 			InOrder order = inOrder(broken, alerter);
 			order.verify(broken).publish(any(), any(), any(), any());
-			order.verify(alerter).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 3));
+			order.verify(alerter).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 3), any());
 
 			// 1초마다 남기면 Sentry가 한 시간에 받는 20개를 금방 다 써서, 진짜 알림 오류를 놓친다.
 			checker.check();
@@ -207,7 +359,7 @@ class SeatCheckerTest {
 	@Test
 	void 다시_알리기_전에_자리가_다_차면_알리지_않는다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
-		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(AlertResult.NONE);
+		when(blocked.alert(anyList(), any())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(0);
 		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, seatStream, blocked,
 				dailyStatRepository, UNKNOWN_AFTER);
 
@@ -216,7 +368,7 @@ class SeatCheckerTest {
 		fakeSeatSource.changeSeats(full.getId(), 0);
 		checker.check();
 
-		verify(blocked).alert(List.of());
+		verify(blocked).alert(eq(List.of()), any());
 	}
 
 	@Test

@@ -27,7 +27,7 @@ import com.seatalert.stats.DailyStatRepository;
 public class AdminStatusController {
 
 	private static final int DAYS = 7;
-	// 알림을 많이 보내느라 확인이 몇 초 늦는 것은 멈춘 게 아니다.
+	// 과목이 많거나 DB가 느려서 확인이 몇 초 늦는 것은 멈춘 게 아니다.
 	private static final Duration MIN_LATE = Duration.ofMinutes(1);
 
 	// lastCheckedAt: 여석을 마지막으로 제대로 읽은 시각. 읽은 적이 없으면 null

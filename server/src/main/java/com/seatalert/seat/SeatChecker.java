@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 import com.seatalert.course.Course;
 import com.seatalert.course.CourseRepository;
-import com.seatalert.push.AlertResult;
 import com.seatalert.push.SeatAlerter;
 import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStatRepository;
@@ -66,7 +65,7 @@ public class SeatChecker {
 		this.unknownAfter = unknownAfter;
 	}
 
-	// 0에서 늘어난 과목만 찾아서 알림을 보낸다.
+	// 0에서 늘어난 과목만 찾아서 알림을 보내게 한다. 알림이 다 가기를 기다리지는 않는다.
 	// synchronized: 두 번이 겹쳐 돌면 같은 자리를 두 번 찾을 수 있어서 한 번에 하나만 돌게 한다.
 	public synchronized CheckResult check() {
 		List<Course> courses = courseRepository.findFavorited();
@@ -78,19 +77,18 @@ public class SeatChecker {
 		for (SeatChange opening : openings) {
 			log.info("자리가 났어요: {} {}분반, 0 -> {}", opening.courseName(), opening.section(), opening.after());
 		}
-		AlertResult alerts = alert(openings, seats);
+		int alerts = alert(openings, seats);
 
 		// 찜한 과목이 없으면 읽은 것도 없으니 세지 않는다.
 		if (!courses.isEmpty()) {
 			boolean failed = courses.stream().anyMatch(course -> !seats.containsKey(course.getId()));
-			dailyStatRepository.addCheck(LocalDate.now(ClockConfig.KOREA), failed ? 1 : 0, alerts.sent(),
-					alerts.failed());
+			dailyStatRepository.addCheck(LocalDate.now(ClockConfig.KOREA), failed ? 1 : 0);
 		}
 		lastRunAt = Instant.now();
-		return new CheckResult(openings, alerts.sent(), !courses.isEmpty() && seats.isEmpty());
+		return new CheckResult(openings, alerts, !courses.isEmpty() && seats.isEmpty());
 	}
 
-	// 바뀐 과목과 처음 확인한 과목만 잠그고 저장한다. 나머지는 확인한 시각만 가끔 적는다.
+	// 바뀐 과목과 처음이거나 쉬었다가 다시 확인한 과목만 잠그고 저장한다. 나머지는 확인한 시각만 가끔 적는다.
 	private List<SeatChange> save(List<Course> courses, Map<Long, Integer> seats) {
 		Instant old = Instant.now().minus(CHECKED_AT_STEP);
 		Map<Long, Integer> changed = new HashMap<>();
@@ -100,7 +98,7 @@ public class SeatChecker {
 			if (now == null) {
 				continue; // 못 읽은 과목
 			}
-			if (course.getSeatsCheckedAt() == null || course.getSeatsLeft() != now) {
+			if (course.getSeatsCheckedAt() == null || course.isSeatsOutdated() || course.getSeatsLeft() != now) {
 				changed.put(course.getId(), now);
 			}
 			else if (course.getSeatsCheckedAt().isBefore(old)) {
@@ -126,7 +124,7 @@ public class SeatChecker {
 		}
 	}
 
-	private AlertResult alert(List<SeatChange> openings, Map<Long, Integer> seats) {
+	private int alert(List<SeatChange> openings, Map<Long, Integer> seats) {
 		List<SeatChange> toAlert = new ArrayList<>(openings);
 		// 지난번에 못 알린 자리는 아직 남아 있을 때만, 지금 숫자로 알린다.
 		for (SeatChange missed : notAlerted) {
@@ -137,14 +135,14 @@ public class SeatChecker {
 			}
 		}
 		try {
-			AlertResult result = seatAlerter.alert(toAlert);
+			int alerts = seatAlerter.alert(toAlert, seats);
 			notAlerted = List.of();
-			return result;
+			return alerts;
 		}
 		catch (RuntimeException e) {
 			notAlerted = toAlert;
 			log.error("자리 난 과목 {}개를 알리지 못했어요. 다음 확인 때 다시 알려요", toAlert.size(), e);
-			return AlertResult.NONE;
+			return 0;
 		}
 	}
 

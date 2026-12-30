@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.http.Header;
 import org.apache.http.client.methods.HttpPost;
@@ -42,6 +43,9 @@ class WebPushSender implements PushSender {
 	static final int MAX_AT_ONCE = 50;
 	private static final Duration RETRY_DELAY = Duration.ofSeconds(1);
 
+	// 회사 하나가 답을 안 해서 줄이 길어지면 이만큼만 기다리고 포기한다. 한참 뒤에 보내면 이미 다 찬 자리를 알리게 된다.
+	private final Duration maxWait;
+
 	// 회사(구글, 애플)마다 자리가 50개인 대기표. 하나가 느려도 다른 회사로 가는 알림은 밀리지 않는다.
 	private final Map<String, Semaphore> turnsByHost = new ConcurrentHashMap<>();
 	private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -50,8 +54,10 @@ class WebPushSender implements PushSender {
 
 	WebPushSender(@Value("${seat-alert.push.public-key}") String publicKey,
 			@Value("${seat-alert.push.private-key}") String privateKey,
-			@Value("${seat-alert.push.subject}") String subject) throws GeneralSecurityException {
+			@Value("${seat-alert.push.subject}") String subject,
+			@Value("${seat-alert.push.max-wait}") Duration maxWait) throws GeneralSecurityException {
 		this.publicKey = publicKey;
+		this.maxWait = maxWait;
 		if (publicKey.isBlank() || privateKey.isBlank()) {
 			this.pushService = null;
 			log.warn("알림용 열쇠가 없어서 알림을 보내지 않아요. server/.env.example을 봐주세요.");
@@ -76,11 +82,12 @@ class WebPushSender implements PushSender {
 		if (!isEnabled()) {
 			return Result.FAILED;
 		}
+		long deadline = System.nanoTime() + maxWait.toNanos();
 		try {
-			Optional<Result> result = trySend(subscription, message);
+			Optional<Result> result = trySend(subscription, message, deadline);
 			if (result.isEmpty()) {
 				Thread.sleep(RETRY_DELAY);
-				result = trySend(subscription, message);
+				result = trySend(subscription, message, deadline);
 			}
 			return result.orElse(Result.FAILED);
 		}
@@ -91,10 +98,14 @@ class WebPushSender implements PushSender {
 	}
 
 	// 잠깐 막힌 것이라 다시 해볼 만하면 빈 값을 돌려준다.
-	private Optional<Result> trySend(PushSubscription subscription, PushMessage message) throws InterruptedException {
+	private Optional<Result> trySend(PushSubscription subscription, PushMessage message, long deadline)
+			throws InterruptedException {
 		Semaphore turns = turnsByHost.computeIfAbsent(URI.create(subscription.getEndpoint()).getHost(),
 				host -> new Semaphore(MAX_AT_ONCE));
-		turns.acquire();
+		if (!turns.tryAcquire(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+			log.warn("줄이 너무 길어서 알림을 보내지 못했어요");
+			return Optional.of(Result.FAILED);
+		}
 		try {
 			HttpResponse<String> response = httpClient.send(createRequest(subscription, message),
 					HttpResponse.BodyHandlers.ofString());

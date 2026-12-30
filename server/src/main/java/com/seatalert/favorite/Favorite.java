@@ -15,7 +15,12 @@ public class Favorite {
 
 	private Long deviceId;
 	private Long courseId;
+	private boolean waiting; // 신청 기간이 아닐 때 자리가 나서, 신청할 수 있게 되면 알려줘야 하는지
 
 	protected Favorite() {
+	}
+
+	public Long getId() {
+		return id;
 	}
 }

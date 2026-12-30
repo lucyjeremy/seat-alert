@@ -36,6 +36,19 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 	@Query("update Course c set c.seatsCheckedAt = :checkedAt where c.id in :ids")
 	void updateCheckedAt(Collection<Long> ids, Instant checkedAt);
 
+	// before보다 뒤에 확인했거나 누가 찜하고 있었던 적이 없으면, 확인을 한동안 쉰 과목이라고 적어둔다.
+	// 확인한 시각만 보면, 여석을 못 읽던 중에 하트를 뺐다가 다시 누른 것도 쉰 것으로 착각한다.
+	@Modifying
+	@Query("""
+			update Course c set c.seatsOutdated = true
+			where c.id = :id and c.seatsCheckedAt < :before and (c.unwatchedAt is null or c.unwatchedAt < :before)
+			""")
+	void markOutdated(Long id, Instant before);
+
+	@Modifying
+	@Query("update Course c set c.unwatchedAt = :now where c.id = :id")
+	void markUnwatched(Long id, Instant now);
+
 	// 여석을 한 번이라도 확인한 과목의 여석. 과목 전체를 읽지 않고 세 칸만 읽는다.
 	@Query("""
 			select new com.seatalert.course.CourseRepository$CheckedSeat(c.id, c.seatsLeft, c.seatsCheckedAt)

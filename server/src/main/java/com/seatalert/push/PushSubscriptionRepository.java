@@ -10,13 +10,23 @@ import org.springframework.transaction.annotation.Transactional;
 
 interface PushSubscriptionRepository extends JpaRepository<PushSubscription, Long> {
 
-	// 이 과목을 찜했고 알림도 켠 기기들. 날짜와 학년은 SeatAlerter에서 따진다.
+	// 이 과목을 찜한 기기들. 알림을 켰는지, 신청할 수 있는 날인지는 AlertPlanner에서 따진다.
 	@Query("""
-			select new com.seatalert.push.Recipient(s, d.grade)
-			from PushSubscription s join Device d on d.id = s.deviceId
-			where exists (select 1 from Favorite f where f.deviceId = s.deviceId and f.courseId = :courseId)
+			select new com.seatalert.push.Recipient(f.id, c.id, c.name, c.section, d.grade, s)
+			from Favorite f join Course c on c.id = f.courseId join Device d on d.id = f.deviceId
+				left join PushSubscription s on s.deviceId = f.deviceId
+			where f.courseId = :courseId
 			""")
 	List<Recipient> findRecipients(Long courseId);
+
+	// 신청 기간이 아닐 때 자리가 나서 아직 못 알린 기기들
+	@Query("""
+			select new com.seatalert.push.Recipient(f.id, c.id, c.name, c.section, d.grade, s)
+			from Favorite f join Course c on c.id = f.courseId join Device d on d.id = f.deviceId
+				left join PushSubscription s on s.deviceId = f.deviceId
+			where f.waiting = true order by f.id
+			""")
+	List<Recipient> findWaiting();
 
 	@Query("select s from PushSubscription s join Device d on d.id = s.deviceId where d.token = :token")
 	Optional<PushSubscription> findByDeviceToken(String token);

@@ -30,6 +30,12 @@ public class SeatHistory {
 		this.changedAt = changedAt;
 	}
 
+	// 확인을 쉬다가 다시 시작했을 때의 기록. 쉬는 동안 언제 바뀌었는지 몰라서 앞뒤를 같은 숫자로 적는다.
+	// 화면(web/src/lib/seatHistory.ts)은 앞뒤가 같으면 '자리가 난 때'로 세지 않는다.
+	static SeatHistory restarted(Long courseId, int seats, Instant now) {
+		return new SeatHistory(courseId, seats, seats, now);
+	}
+
 	public int getSeatsBefore() {
 		return seatsBefore;
 	}

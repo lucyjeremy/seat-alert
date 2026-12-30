@@ -1,7 +1,10 @@
 package com.seatalert.favorite;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,12 +19,15 @@ public class FavoriteService {
 	private final DeviceRepository deviceRepository;
 	private final FavoriteRepository favoriteRepository;
 	private final CourseRepository courseRepository;
+	private final Duration restAfter;
 
 	public FavoriteService(DeviceRepository deviceRepository, FavoriteRepository favoriteRepository,
-			CourseRepository courseRepository) {
+			CourseRepository courseRepository, @Value("${seat-alert.check-interval}") Duration checkInterval) {
 		this.deviceRepository = deviceRepository;
 		this.favoriteRepository = favoriteRepository;
 		this.courseRepository = courseRepository;
+		// 하트를 뺐다가 바로 다시 누른 것은 쉰 것으로 보지 않게, 확인하는 간격보다 1분 더 기다린다.
+		this.restAfter = checkInterval.plusMinutes(1);
 	}
 
 	@Transactional(readOnly = true)
@@ -44,12 +50,20 @@ public class FavoriteService {
 		if (!courseRepository.existsById(courseId)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 과목이에요");
 		}
+		// 아무도 찜하지 않은 동안에는 여석을 확인하지 않는다. 그 전의 숫자와 비교하면 예전에 난 자리를 방금 난 자리로 착각한다.
+		if (favoriteRepository.countByCourseId(courseId) == 0) {
+			courseRepository.markOutdated(courseId, Instant.now().minus(restAfter));
+		}
 		favoriteRepository.addIfAbsent(deviceId, courseId);
 	}
 
 	@Transactional
 	public void remove(String token, Long courseId) {
-		deviceRepository.findByToken(token)
-				.ifPresent(device -> favoriteRepository.remove(device.getId(), courseId));
+		deviceRepository.findByToken(token).ifPresent(device -> {
+			int removed = favoriteRepository.remove(device.getId(), courseId);
+			if (removed > 0 && favoriteRepository.countByCourseId(courseId) == 0) {
+				courseRepository.markUnwatched(courseId, Instant.now());
+			}
+		});
 	}
 }

@@ -23,7 +23,7 @@ class SeatRecorder {
 		this.seatHistoryRepository = seatHistoryRepository;
 	}
 
-	// 여석이 바뀐 과목만 돌려준다.
+	// 방금 여석이 바뀐 과목만 돌려준다.
 	@Transactional
 	public List<SeatChange> save(Map<Long, Integer> newSeats) {
 		if (newSeats.isEmpty()) {
@@ -34,16 +34,29 @@ class SeatRecorder {
 
 		for (Course course : courseRepository.findAllForUpdate(newSeats.keySet())) {
 			boolean isFirstCheck = course.getSeatsCheckedAt() == null;
+			boolean wasResting = course.isSeatsOutdated();
 			int before = course.getSeatsLeft();
 			int after = newSeats.get(course.getId());
 			course.updateSeats(after, now);
 
 			// 처음 읽은 과목은 비교할 앞의 숫자가 없다. 목록에 적혀 있던 숫자와 비교하면,
 			// 원래 있던 자리를 방금 난 자리로 착각해서 가짜 알림이 나간다.
-			if (!isFirstCheck && before != after) {
-				seatHistoryRepository.save(new SeatHistory(course.getId(), before, after, now));
-				changes.add(new SeatChange(course.getId(), course.getName(), course.getSection(), before, after));
+			if (isFirstCheck) {
+				continue;
 			}
+			// 확인을 쉬는 동안 바뀐 것은 언제 바뀌었는지 모른다. 지금 여석만 기록에 남기고, 방금 바뀐 것으로 치지 않는다.
+			// 자리가 있으면 숫자가 같아도 남긴다. 그사이에 다 찼다가 다시 났을 수도 있다.
+			if (wasResting) {
+				if (before != after || after > 0) {
+					seatHistoryRepository.save(SeatHistory.restarted(course.getId(), after, now));
+				}
+				continue;
+			}
+			if (before == after) {
+				continue;
+			}
+			seatHistoryRepository.save(new SeatHistory(course.getId(), before, after, now));
+			changes.add(new SeatChange(course.getId(), course.getName(), course.getSection(), before, after));
 		}
 		return changes;
 	}
