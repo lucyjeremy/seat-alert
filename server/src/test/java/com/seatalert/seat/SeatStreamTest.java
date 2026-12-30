@@ -5,9 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -188,7 +189,7 @@ class SeatStreamTest {
 		Instant now = Instant.now();
 		publish(Map.of(course.getId(), 5, other.getId(), 2), Set.of(), now);
 		jdbcTemplate.update("update course set seats_left = 2, seats_checked_at = ? where id = ?",
-				Timestamp.from(now.minusSeconds(8)), other.getId());
+				LocalDateTime.ofInstant(now.minusSeconds(8), ZoneOffset.UTC), other.getId());
 
 		try (StreamClient screen = new StreamClient(port)) {
 			screen.next("seats");

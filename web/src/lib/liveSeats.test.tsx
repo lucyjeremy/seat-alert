@@ -180,7 +180,7 @@ test('서버가 아직 확인을 끝낸 적이 없으면 바로 받는 중으로
 })
 
 test('먼저 보낸 요청이 연결보다 늦게 오거나 실패해도 새 여석을 덮지 않는다', async () => {
-  let finish = (_: Response) => {}
+  let finish: (response: Response) => void = () => {}
   answer = () => new Promise((resolve) => (finish = resolve))
   const { result } = openPage()
   await wait(0)
