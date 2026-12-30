@@ -90,6 +90,26 @@ test('자리가 나면 과목 화면에서 여석을 보고 과목번호를 복�
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^DEMO\d+$/)
 })
 
+test('여석이 바뀌면 새로고침하지 않아도 5초 안에 화면이 바뀐다', async ({ page, request }) => {
+  const id = await findCourseId(request, '바닷가 철학', '002')
+  await page.goto('/')
+  await heart(page, '바닷가 철학', '002').click()
+  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
+  await changeSeats(request, id, 0)
+
+  const connected = page.waitForResponse((response) => response.url().endsWith('/api/seats/stream'))
+  await page.goto(`/courses/${id}`)
+  expect((await connected).status()).toBe(200)
+  await expect(page.getByText('자리 없음')).toBeVisible()
+
+  await changeSeats(request, id, 2)
+  await expect(page.getByText('얼마 안 남음')).toBeVisible({ timeout: 5_000 })
+
+  await changeSeats(request, id, 0)
+  await expect(page.getByText('자리 없음')).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByText('아직 있어요')).toBeHidden() // 자리 기록도 같이 맞는다
+})
+
 test('내 수업과 안 겹치면서 지금 자리 있는 과목만 찾는다', async ({ page, request }) => {
   await page.goto('/')
   await heart(page, '새벽 산책 심리학', '001').click() // 월수 13:30

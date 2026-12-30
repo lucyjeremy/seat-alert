@@ -1,4 +1,5 @@
 import type { SeatRecord } from '../api/seatHistory'
+import type { Course } from '../types/course'
 
 // 그래프의 점 하나. time부터 다음 점까지 여석이 seats였다는 뜻이다.
 export type SeatPoint = { time: number; seats: number }
@@ -19,6 +20,15 @@ export function toSeatPoints(records: SeatRecord[], from: number): SeatPoint[] {
     else points.push({ time, seats: record.after })
   }
   return points
+}
+
+// 여석은 바뀌자마자 오지만 기록은 1분마다 받는다. 그사이에 바뀐 것을 끝에 붙인다.
+// 안 붙이면 여석은 0인데 기록에는 '아직 있어요'라고 나오는 때가 있다.
+export function addLatest(records: SeatRecord[], course: Course): SeatRecord[] {
+  const last = records.at(-1)
+  if (!last || !course.seatsCheckedAt || last.after === course.seatsLeft) return records
+  if (Date.parse(course.seatsCheckedAt) <= Date.parse(last.changedAt)) return records
+  return [...records, { changedAt: course.seatsCheckedAt, before: last.after, after: course.seatsLeft }]
 }
 
 // 0에서 늘어난 때만 찾는다. 새것부터 돌려준다.

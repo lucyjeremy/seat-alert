@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { findOpenings, formatDuration, getSeatTicks, toSeatPoints } from './seatHistory'
+import { makeCourse } from '../test/courses'
+import { addLatest, findOpenings, formatDuration, getSeatTicks, toSeatPoints } from './seatHistory'
 
 function at(time: string) {
   return Date.parse(`2026-08-20T${time}:00+09:00`)
@@ -43,4 +44,17 @@ test.each([
 
 test('걸린 시간을 읽기 쉽게 적는다', () => {
   expect([0, 12, 60, 95, 1500].map(formatDuration)).toEqual(['1분', '12분', '1시간', '1시간 35분', '1일'])
+})
+
+test('기록보다 먼저 온 여석을 끝에 붙여서, 다 찬 자리를 아직 있다고 하지 않는다', () => {
+  const checkedAt = new Date(at('11:05')).toISOString()
+  const full = makeCourse({ seatsLeft: 0, seatsCheckedAt: checkedAt })
+  expect(addLatest(records, full).at(-1)).toEqual({ changedAt: checkedAt, before: 1, after: 0 })
+  expect(findOpenings(addLatest(records, full), at('10:00'))[0].lastedMinutes).toBe(5)
+
+  // 기록과 같거나, 기록이 더 새것이거나, 확인한 적이 없으면 그대로 둔다.
+  expect(addLatest(records, { ...full, seatsLeft: 1 })).toBe(records)
+  expect(addLatest(records, { ...full, seatsCheckedAt: new Date(at('10:59')).toISOString() })).toBe(records)
+  expect(addLatest(records, { ...full, seatsCheckedAt: null })).toBe(records)
+  expect(addLatest([], full)).toEqual([])
 })

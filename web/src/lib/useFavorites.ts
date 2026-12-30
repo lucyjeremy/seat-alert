@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addFavorite, fetchFavorites, removeFavorite } from '../api/favorites'
+import { SEATS_KEY } from './liveSeats'
 
 const KEY = ['favorites']
 
@@ -54,11 +55,11 @@ export function useFavorites() {
       )
     },
 
-    // 1분을 기다리지 않고 방금 찜한 과목의 여석을 보여준다. 여러 개를 이어서 찜하면 마지막에 한 번만 받는다.
+    // 여석을 바로 받는 연결이 없을 때도 1분을 기다리지 않고 방금 찜한 과목의 여석을 보여준다. 여러 개를 이어서 찜하면 마지막에 한 번만 받는다.
     onSuccess: (_data, change) => {
       if (!change.favorite) return
       clearTimeout(seatsTimer)
-      seatsTimer = setTimeout(() => queryClient.invalidateQueries({ queryKey: ['seats'] }), SEATS_READY_MS)
+      seatsTimer = setTimeout(() => queryClient.invalidateQueries({ queryKey: SEATS_KEY }), SEATS_READY_MS)
     },
 
     // 마지막 요청까지 끝나면 서버에 저장된 찜과 다시 맞춘다.

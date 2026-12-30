@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { fetchCourses } from '../api/courses'
-import { fetchSeats } from '../api/seats'
 import type { Seat } from '../api/seats'
 import type { Course, CourseInfo } from '../types/course'
+import { SEATS_KEY, useLiveSeats } from './liveSeats'
 
-// 과목은 거의 안 바뀌니 한 시간에 한 번만, 여석은 1분마다 다시 받는다.
-// 서버는 더 자주 확인하지만, 화면까지 그만큼 자주 받으면 Vercel 무료 한도를 금방 다 쓴다. 급한 소식은 알림으로 간다.
+// 과목은 거의 안 바뀌니 한 시간에 한 번만 다시 받는다.
+// 여석은 바뀔 때마다 서버가 바로 보내준다(liveSeats.ts). 그 연결이 안 될 때만 1분마다 다시 받는다.
+// 더 자주 받으면 Vercel 무료 한도를 금방 다 쓴다.
 const COURSES_REFRESH_MS = 60 * 60_000
 const SEATS_REFRESH_MS = 60_000
 
@@ -31,7 +32,13 @@ export function useCourses() {
     staleTime: COURSES_REFRESH_MS,
     refetchInterval: COURSES_REFRESH_MS,
   })
-  const seats = useQuery({ queryKey: ['seats'], queryFn: fetchSeats, refetchInterval: SEATS_REFRESH_MS })
+  const { isLive, fetchSeats } = useLiveSeats()
+  const seats = useQuery({
+    queryKey: SEATS_KEY,
+    queryFn: fetchSeats,
+    refetchInterval: isLive ? false : SEATS_REFRESH_MS,
+    refetchOnWindowFocus: !isLive,
+  })
 
   // 여석이 올 때까지 잠깐 기다린다. 못 받았으면 빈 것으로 보고 과목부터 보여준다.
   const seatList = seats.data ?? (seats.isError ? NO_SEATS : undefined)

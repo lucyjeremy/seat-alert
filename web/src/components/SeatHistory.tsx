@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchSeatHistory } from '../api/seatHistory'
 import { DevHistoryButton } from '../dev/DevHistoryButton'
-import { findOpenings, formatDuration, toSeatPoints } from '../lib/seatHistory'
+import { addLatest, findOpenings, formatDuration, toSeatPoints } from '../lib/seatHistory'
 import type { Opening } from '../lib/seatHistory'
 import type { Course } from '../types/course'
 import { RetryMessage } from './RetryMessage'
@@ -58,7 +58,7 @@ export function SeatHistory({ course }: { course: Course }) {
       {isError && (
         <RetryMessage message="자리 기록을 받지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
       )}
-      {records && <HistoryCard key={days} course={course} records={records} days={days} />}
+      {records && <HistoryCard key={days} course={course} records={addLatest(records, course)} days={days} />}
       {import.meta.env.DEV && <DevHistoryButton courseId={course.id} />}
     </section>
   )
