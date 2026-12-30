@@ -2,6 +2,7 @@ package com.seatalert.course;
 
 import java.time.Instant;
 
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -25,6 +26,9 @@ public class Course {
 	private int capacity; // 정원
 	private int seatsLeft; // 여석
 	private Instant seatsCheckedAt; // 여석을 마지막으로 제대로 읽은 시각
+
+	@Embedded
+	private CourseDetails details = CourseDetails.EMPTY;
 
 	// JPA가 표에서 읽어올 때 쓴다.
 	protected Course() {
@@ -85,6 +89,16 @@ public class Course {
 
 	public Instant getSeatsCheckedAt() {
 		return seatsCheckedAt;
+	}
+
+	public CourseDetails getDetails() {
+		return details;
+	}
+
+	void updateInfo(String category, String schedule, CourseDetails details) {
+		this.category = category;
+		this.schedule = schedule;
+		this.details = details;
 	}
 
 	public void updateSeats(int seatsLeft, Instant checkedAt) {

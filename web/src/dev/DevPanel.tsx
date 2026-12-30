@@ -35,8 +35,8 @@ export function DevPanel() {
   const checkNow = () =>
     run(async () => {
       const { openings, sentAlerts } = await checkDevSeats()
-      if (dev?.failing) return '읽기에 실패했어요. 세 번 이어지면 카드에 확인 안 됨이 떠요.'
-      if (openings.length === 0) return '0에서 늘어난 과목이 없어요.'
+      if (dev?.failing) return '읽기에 실패했어요. 1분 넘게 이어지면 확인 안 됨이 떠요.'
+      if (openings.length === 0) return '새로 난 자리가 없어요. 서버가 1초마다 확인해서, 이미 찾아서 알렸을 수 있어요.'
       const names = openings.map((o) => `${o.courseName} ${o.section}분반`).join(', ')
       return `자리가 났어요: ${names}. 보낸 알림 ${sentAlerts}개`
     })
@@ -46,7 +46,7 @@ export function DevPanel() {
       <summary className="cursor-pointer py-4 font-medium">개발용: 가짜 여석 바꾸기</summary>
       <div className="pb-5">
         <p className="text-sub">
-          학교 쪽 여석이 바뀐 것처럼 흉내 내요. 바꾼 숫자는 2분 안에 카드에 나와요. 지금 확인하기를 누르면 바로 나와요.
+          학교 쪽 여석이 바뀐 것처럼 흉내 내요. 서버는 1초 안에 알아채고, 화면의 숫자는 1분 안에 바뀌어요. 지금 확인하기를 누르면 바로 바뀌어요.
         </p>
 
         {clock && (

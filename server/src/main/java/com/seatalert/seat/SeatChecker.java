@@ -1,5 +1,6 @@
 package com.seatalert.seat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -7,11 +8,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.seatalert.course.Course;
@@ -27,17 +28,21 @@ public class SeatChecker {
 
 	private static final Logger log = LoggerFactory.getLogger(SeatChecker.class);
 
-	// 이만큼 이어서 못 읽으면 화면에 '지금 확인 안 됨'을 띄운다.
-	static final int FAILURES_BEFORE_UNKNOWN = 3;
+	// 여석이 그대로면 확인한 시각만 이 간격으로 적는다. 1초마다 모든 과목을 다시 적으면 서버가 버겁다.
+	private static final Duration CHECKED_AT_STEP = Duration.ofSeconds(10);
 
 	private final CourseRepository courseRepository;
 	private final SeatSource seatSource;
 	private final SeatRecorder seatRecorder;
 	private final SeatAlerter seatAlerter;
 	private final DailyStatRepository dailyStatRepository;
+	private final Duration unknownAfter;
 
-	// 과목 id별로 이어서 실패한 횟수
-	private final Map<Long, Integer> failures = new ConcurrentHashMap<>();
+	// 과목 id별로 언제부터 못 읽고 있는지. 한 번이라도 읽히면 빠진다.
+	private final Map<Long, Instant> failingSince = new HashMap<>();
+
+	// 너무 오래 못 읽어서 화면에 '지금 확인 안 됨'을 띄운 과목
+	private volatile Set<Long> unknown = Set.of();
 
 	// 자리는 났는데 DB가 막혀서 아직 못 알린 것. 다음 확인 때 다시 알린다.
 	private List<SeatChange> notAlerted = List.of();
@@ -46,12 +51,14 @@ public class SeatChecker {
 	private volatile Instant lastRunAt = Instant.now();
 
 	SeatChecker(CourseRepository courseRepository, SeatSource seatSource, SeatRecorder seatRecorder,
-			SeatAlerter seatAlerter, DailyStatRepository dailyStatRepository) {
+			SeatAlerter seatAlerter, DailyStatRepository dailyStatRepository,
+			@Value("${seat-alert.unknown-after}") Duration unknownAfter) {
 		this.courseRepository = courseRepository;
 		this.seatSource = seatSource;
 		this.seatRecorder = seatRecorder;
 		this.seatAlerter = seatAlerter;
 		this.dailyStatRepository = dailyStatRepository;
+		this.unknownAfter = unknownAfter;
 	}
 
 	// 0에서 늘어난 과목만 찾아서 알림을 보낸다.
@@ -59,9 +66,9 @@ public class SeatChecker {
 	public synchronized CheckResult check() {
 		List<Course> courses = courseRepository.findFavorited();
 		Map<Long, Integer> seats = readSeats(courses);
-		countFailures(courses, seats);
+		findUnknown(courses, seats);
 
-		List<SeatChange> openings = seatRecorder.save(seats).stream().filter(SeatChange::isOpening).toList();
+		List<SeatChange> openings = save(courses, seats).stream().filter(SeatChange::isOpening).toList();
 		for (SeatChange opening : openings) {
 			log.info("자리가 났어요: {} {}분반, 0 -> {}", opening.courseName(), opening.section(), opening.after());
 		}
@@ -74,7 +81,28 @@ public class SeatChecker {
 					alerts.failed());
 		}
 		lastRunAt = Instant.now();
-		return new CheckResult(openings, alerts.sent());
+		return new CheckResult(openings, alerts.sent(), !courses.isEmpty() && seats.isEmpty());
+	}
+
+	// 바뀐 과목과 처음 확인한 과목만 잠그고 저장한다. 나머지는 확인한 시각만 가끔 적는다.
+	private List<SeatChange> save(List<Course> courses, Map<Long, Integer> seats) {
+		Instant old = Instant.now().minus(CHECKED_AT_STEP);
+		Map<Long, Integer> changed = new HashMap<>();
+		List<Long> same = new ArrayList<>();
+		for (Course course : courses) {
+			Integer now = seats.get(course.getId());
+			if (now == null) {
+				continue; // 못 읽은 과목
+			}
+			if (course.getSeatsCheckedAt() == null || course.getSeatsLeft() != now) {
+				changed.put(course.getId(), now);
+			}
+			else if (course.getSeatsCheckedAt().isBefore(old)) {
+				same.add(course.getId());
+			}
+		}
+		seatRecorder.saveCheckedAt(same);
+		return seatRecorder.save(changed);
 	}
 
 	private AlertResult alert(List<SeatChange> openings, Map<Long, Integer> seats) {
@@ -99,7 +127,7 @@ public class SeatChecker {
 		}
 	}
 
-	// 이번 차례는 다른 서버가 맡았다. 이 서버도 제때 돌고 있다는 것만 남긴다.
+	// 이번 차례는 다른 서버가 맡았거나 쉬는 중이다. 이 서버도 제때 돌고 있다는 것만 남긴다.
 	void skip() {
 		lastRunAt = Instant.now();
 	}
@@ -109,11 +137,11 @@ public class SeatChecker {
 	}
 
 	public boolean isUnknown(Long courseId) {
-		return failures.getOrDefault(courseId, 0) >= FAILURES_BEFORE_UNKNOWN;
+		return unknown.contains(courseId);
 	}
 
 	public int countUnknown() {
-		return (int) failures.values().stream().filter(count -> count >= FAILURES_BEFORE_UNKNOWN).count();
+		return unknown.size();
 	}
 
 	// 제대로 읽은 것만 돌려준다. 못 읽은 과목은 여석을 건드리지 않게 결과에서 빠진다.
@@ -132,21 +160,26 @@ public class SeatChecker {
 		}
 	}
 
-	private void countFailures(List<Course> courses, Map<Long, Integer> seats) {
+	private void findUnknown(List<Course> courses, Map<Long, Integer> seats) {
+		Instant now = Instant.now();
 		Set<Long> checkedIds = courses.stream().map(Course::getId).collect(Collectors.toSet());
-		failures.keySet().retainAll(checkedIds); // 이제 아무도 찜하지 않은 과목은 잊는다
-		int newlyUnknown = 0;
+		failingSince.keySet().retainAll(checkedIds); // 이제 아무도 찜하지 않은 과목은 잊는다
+		failingSince.keySet().removeAll(seats.keySet()); // 읽힌 과목은 처음부터 다시 센다
 		for (Long id : checkedIds) {
-			if (seats.containsKey(id)) {
-				failures.remove(id);
-			}
-			else if (failures.merge(id, 1, Integer::sum) == FAILURES_BEFORE_UNKNOWN) {
-				newlyUnknown++;
+			if (!seats.containsKey(id)) {
+				failingSince.putIfAbsent(id, now);
 			}
 		}
-		// '지금 확인 안 됨'이 막 뜬 때만 한 번 남긴다. 계속 못 읽는 동안 1분마다 남기지 않는다.
+
+		Set<Long> before = unknown;
+		unknown = failingSince.entrySet().stream()
+				.filter(entry -> !entry.getValue().plus(unknownAfter).isAfter(now))
+				.map(Map.Entry::getKey)
+				.collect(Collectors.toUnmodifiableSet());
+		// '지금 확인 안 됨'이 막 뜬 때만 한 번 남긴다. 계속 못 읽는 동안 확인할 때마다 남기지 않는다.
+		long newlyUnknown = unknown.stream().filter(id -> !before.contains(id)).count();
 		if (newlyUnknown > 0) {
-			log.error("여석을 {}번 이어서 못 읽은 과목이 {}개 생겼어요", FAILURES_BEFORE_UNKNOWN, newlyUnknown);
+			log.error("여석을 {}초 넘게 못 읽은 과목이 {}개 생겼어요", unknownAfter.toSeconds(), newlyUnknown);
 		}
 	}
 }

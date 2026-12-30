@@ -27,6 +27,8 @@ import com.seatalert.stats.DailyStatRepository;
 public class AdminStatusController {
 
 	private static final int DAYS = 7;
+	// 알림을 많이 보내느라 확인이 몇 초 늦는 것은 멈춘 게 아니다.
+	private static final Duration MIN_LATE = Duration.ofMinutes(1);
 
 	// lastCheckedAt: 여석을 마지막으로 제대로 읽은 시각. 읽은 적이 없으면 null
 	// watchedCourses: 누가 찜해서 지금 확인하는 과목 수
@@ -47,20 +49,21 @@ public class AdminStatusController {
 	private final CourseRepository courseRepository;
 	private final DailyStatRepository dailyStatRepository;
 	private final SeatChecker seatChecker;
-	private final Duration checkInterval;
+	private final Duration lateAfter;
 
 	AdminStatusController(CourseRepository courseRepository, DailyStatRepository dailyStatRepository,
 			SeatChecker seatChecker, @Value("${seat-alert.check-interval}") Duration checkInterval) {
 		this.courseRepository = courseRepository;
 		this.dailyStatRepository = dailyStatRepository;
 		this.seatChecker = seatChecker;
-		this.checkInterval = checkInterval;
+		// 간격의 세 배가 지나도록 안 돌았으면 늦은 것으로 본다.
+		Duration threeTurns = checkInterval.multipliedBy(3);
+		this.lateAfter = threeTurns.compareTo(MIN_LATE) > 0 ? threeTurns : MIN_LATE;
 	}
 
 	@GetMapping
 	public Status get() {
-		// 간격의 세 배가 지나도록 안 돌았으면 늦은 것으로 본다.
-		boolean late = seatChecker.getLastRunAt().isBefore(Instant.now().minus(checkInterval.multipliedBy(3)));
+		boolean late = seatChecker.getLastRunAt().isBefore(Instant.now().minus(lateAfter));
 		return new Status(courseRepository.findLastCheckedAt(), courseRepository.findFavorited().size(),
 				seatChecker.countUnknown(), late, findDays());
 	}

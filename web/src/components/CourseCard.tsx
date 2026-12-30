@@ -19,6 +19,10 @@ export function CourseCard({
   onToggleFavorite,
   onFavoriteOtherSections,
 }: CourseCardProps) {
+  const { department, classType, teachingMethod, language, passFail } = course.details
+  // 모든 칸은 과목 화면과 표에 있다. 카드에는 고를 때 자주 보는 것만 적는다.
+  const facts = [department, classType, teachingMethod, language, passFail].filter(Boolean).join(' · ')
+
   return (
     <article className="relative flex h-full flex-col rounded-2xl bg-white p-6">
       <p className="text-sm text-sub">
@@ -36,6 +40,7 @@ export function CourseCard({
         {course.professor} · {course.section}분반
       </p>
       <p className="mt-1 text-sm text-sub">{course.schedule}</p>
+      {facts && <p className="mt-1 text-sm text-sub">{facts}</p>}
       <div className="mt-1 flex items-center justify-between text-sm">
         <p className="text-sub">{course.code}</p>
         {isFavorite && otherSectionCount > 0 && (

@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from sqlalchemy import (Boolean, Column, DateTime, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint,
+from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer, MetaData, String, Table, UniqueConstraint,
                         create_engine, event, insert, select, text)
 
 import switch_semester as tool
@@ -28,7 +28,11 @@ def create_tables(engine):
                 for name in ("code", "section", "name", "category", "professor", "schedule")]
 
     make("course", *about(), Column("credits", Integer, nullable=False), Column("capacity", Integer, nullable=False),
-         Column("seats_left", Integer, nullable=False), Column("seats_checked_at", DateTime), unique=("code", "section"))
+         Column("seats_left", Integer, nullable=False), Column("seats_checked_at", DateTime),
+         Column("theory_hours", Float, nullable=False, server_default="0"),
+         Column("practice_hours", Float, nullable=False, server_default="0"),
+         *[Column(name, String, nullable=False, server_default="") for name in tool.DETAILS.values()],
+         unique=("code", "section"))
     make("device", Column("token", String, nullable=False), Column("grade", Integer))
     make("favorite", Column("device_id", ForeignKey("device.id")), Column("course_id", ForeignKey("course.id")))
     make("seat_history", Column("course_id", ForeignKey("course.id")), Column("seats_before", Integer),
@@ -101,6 +105,9 @@ class SwitchTest(unittest.TestCase):
 
         self.assertEqual(self.rows("course", "code", "section", "credits", "seats_left"),
                          [("DEMO901", "001", 3, 40), ("DEMO901", "002", 3, 40), ("DEMO902", "001", 2, 25), ("DEMO903", "001", 1, 100)])
+        # 학교 조회 화면의 나머지 칸도 들어간다. 파일에 없는 칸은 비워둔다.
+        self.assertEqual(self.rows("course", "language", "practice_hours", "area", "teaching_method")[1:3],
+                         [("영어", 0, "교선핵심1영역", ""), ("", 2, "", "")])
         self.assertEqual(self.rows("course_archive", "semester", "section", "favorites"), [("2098-2", "001", 2), ("2098-2", "002", 0)])
         second = self.rows("course_archive", "id")[1][0]
         self.assertEqual(self.rows("seat_history_archive", "course_archive_id", "seats_before", "seats_after"),

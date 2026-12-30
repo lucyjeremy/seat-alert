@@ -17,7 +17,7 @@ export function startFakeServer({ courses, favorites = [], history = [], failing
   const server = { favorites: [...favorites], failing: new Set(failing), requests: [] as string[] }
 
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
-    const request = `${init?.method ?? 'GET'} ${path}`
+    const request = `${init?.method ?? 'GET'} ${path.split('?')[0]}`
     server.requests.push(request)
     if (server.failing.has(request)) return new Response(null, { status: 500 })
     if (request === 'GET /api/courses') return Response.json(courses)

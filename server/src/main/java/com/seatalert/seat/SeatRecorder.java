@@ -47,4 +47,12 @@ class SeatRecorder {
 		}
 		return changes;
 	}
+
+	// 여석이 그대로인 과목은 확인한 시각만 한꺼번에 적는다.
+	@Transactional
+	public void saveCheckedAt(List<Long> courseIds) {
+		if (!courseIds.isEmpty()) {
+			courseRepository.updateCheckedAt(courseIds, Instant.now());
+		}
+	}
 }

@@ -1,6 +1,7 @@
 package com.seatalert.seat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
@@ -12,8 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,11 +40,18 @@ import com.seatalert.registration.ClockConfig;
 import com.seatalert.stats.DailyStat;
 import com.seatalert.stats.DailyStatRepository;
 
+import jakarta.persistence.EntityManager;
+
 // @Transactional: 테스트가 끝나면 바뀐 데이터를 원래대로 돌린다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class SeatCheckerTest {
+
+	private static final Duration UNKNOWN_AFTER = Duration.ofMinutes(1);
+
+	@Autowired
+	private EntityManager entityManager;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -97,7 +107,11 @@ class SeatCheckerTest {
 	@AfterEach
 	void tearDown() {
 		fakeSeatSource.reset();
-		seatChecker.check(); // 이어서 실패한 횟수도 지운다
+		seatChecker.check(); // 못 읽고 있던 기록도 지운다
+	}
+
+	private SeatChecker createChecker(SeatSource source, Duration unknownAfter) {
+		return new SeatChecker(courseRepository, source, seatRecorder, seatAlerter, dailyStatRepository, unknownAfter);
 	}
 
 	@Test
@@ -131,7 +145,8 @@ class SeatCheckerTest {
 	void DB가_막혀서_못_알린_자리는_다음_확인_때_다시_알린다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
 		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(new AlertResult(1, 0));
-		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository);
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository,
+				UNKNOWN_AFTER);
 
 		fakeSeatSource.changeSeats(full.getId(), 3);
 		assertThat(checker.check().sentAlerts()).isZero();
@@ -148,7 +163,8 @@ class SeatCheckerTest {
 	void 다시_알리기_전에_자리가_다_차면_알리지_않는다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
 		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(AlertResult.NONE);
-		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository);
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository,
+				UNKNOWN_AFTER);
 
 		fakeSeatSource.changeSeats(full.getId(), 3);
 		checker.check();
@@ -198,31 +214,29 @@ class SeatCheckerTest {
 	}
 
 	@Test
-	void 세_번_이어서_실패하면_확인_안_됨이고_다시_읽히면_풀린다() {
+	void 잠깐_못_읽은_것은_괜찮고_오래_못_읽으면_확인_안_됨이고_다시_읽히면_풀린다() {
+		SeatChecker patient = createChecker(fakeSeatSource, UNKNOWN_AFTER);
+		SeatChecker impatient = createChecker(fakeSeatSource, Duration.ZERO); // 못 읽자마자 오래됐다고 본다
 		fakeSeatSource.setFailing(true);
-		seatChecker.check();
-		seatChecker.check();
-		assertThat(seatChecker.isUnknown(open.getId())).isFalse();
 
-		seatChecker.check();
-		assertThat(seatChecker.isUnknown(open.getId())).isTrue();
-		assertThat(seatChecker.isUnknown(notFavorite.getId())).isFalse();
+		assertThat(patient.check().readFailed()).isTrue();
+		assertThat(patient.isUnknown(open.getId())).isFalse();
+		impatient.check();
+		assertThat(impatient.isUnknown(open.getId())).isTrue();
+		assertThat(impatient.countUnknown()).isEqualTo(2);
+		assertThat(impatient.isUnknown(notFavorite.getId())).isFalse();
 
 		fakeSeatSource.setFailing(false);
-		seatChecker.check();
-		assertThat(seatChecker.isUnknown(open.getId())).isFalse();
+		assertThat(impatient.check().readFailed()).isFalse();
+		assertThat(impatient.isUnknown(open.getId())).isFalse();
 	}
 
 	@Test
 	void 일부만_읽었거나_이상한_숫자가_오면_그_과목만_실패로_본다() {
 		int seatsBefore = open.getSeatsLeft();
-		SeatChecker checker = new SeatChecker(courseRepository, courses -> Map.of(full.getId(), 1, open.getId(), -1),
-				seatRecorder, seatAlerter, dailyStatRepository);
+		SeatChecker checker = createChecker(courses -> Map.of(full.getId(), 1, open.getId(), -1), Duration.ZERO);
 
-		for (int i = 0; i < SeatChecker.FAILURES_BEFORE_UNKNOWN; i++) {
-			checker.check();
-		}
-
+		assertThat(checker.check().readFailed()).isFalse();
 		assertThat(full.getSeatsLeft()).isEqualTo(1);
 		assertThat(checker.isUnknown(full.getId())).isFalse();
 		assertThat(open.getSeatsLeft()).isEqualTo(seatsBefore);
@@ -230,9 +244,23 @@ class SeatCheckerTest {
 	}
 
 	@Test
+	void 여석이_그대로면_확인한_시각만_가끔_고친다() {
+		Instant justNow = Instant.now().minusSeconds(3);
+		Instant longAgo = Instant.now().minusSeconds(30);
+		full.updateSeats(0, justNow);
+		open.updateSeats(open.getSeatsLeft(), longAgo);
+
+		seatChecker.check();
+		entityManager.clear();
+
+		assertThat(courseRepository.findById(full.getId()).orElseThrow().getSeatsCheckedAt())
+				.isCloseTo(justNow, within(1, ChronoUnit.MILLIS));
+		assertThat(courseRepository.findById(open.getId()).orElseThrow().getSeatsCheckedAt()).isAfter(justNow);
+	}
+
+	@Test
 	void 확인한_횟수와_실패한_횟수를_그날_줄에_더한다() {
-		SeatChecker partlyFailing = new SeatChecker(courseRepository, courses -> Map.of(full.getId(), 0), seatRecorder,
-				seatAlerter, dailyStatRepository);
+		SeatChecker partlyFailing = createChecker(courses -> Map.of(full.getId(), 0), UNKNOWN_AFTER);
 		seatChecker.check();
 		fakeSeatSource.setFailing(true);
 		seatChecker.check(); // 아예 못 읽음

@@ -21,6 +21,25 @@ from sqlalchemy import URL, MetaData, create_engine, delete, func, insert, liter
 TABLES = ["course", "seat_history", "favorite", "registration_period", "device", "course_archive", "seat_history_archive"]
 BATCH = 1000  # 한 번에 넣는 줄 수
 
+# 파일에 있으면 넣고, 없으면 비워두는 칸. 학교 조회 화면의 칸 이름과 course 표의 칸 이름
+DETAILS = {
+    "강의형태": "class_type",
+    "영역": "area",
+    "이수단계": "level",
+    "교수법": "teaching_method",
+    "언어": "language",
+    "진로/산학연계": "career_link",
+    "수강자격": "eligibility",
+    "수강유의사항": "remarks",
+    "주관학과": "department",
+    "P/F": "pass_fail",
+    "학점교류생수강불가": "exchange_blocked",
+    "과목 난이도": "difficulty",
+    "특성화영역1": "special_area1",
+    "특성화영역2": "special_area2",
+    "특성화영역3": "special_area3",
+}
+
 DAYS_AND_TIME = re.compile(r"[월화수목금토일]+\s*(\d{1,2}):(\d{2})\s*[-~]\s*(\d{1,2}):(\d{2})")
 
 
@@ -43,7 +62,8 @@ def read_courses(path):
     rows, errors, warnings = [], [], []
     for number, row in read_csv(path, ["과목번호", "분반", "과목명", "교과구분", "담당교수", "강의시간", "정원"], errors):
         # 학점은 '3/3/0'처럼 이론, 실습과 한 칸에 들어 있을 수 있다. 맨 앞이 학점이다.
-        credits = to_int((row.get("학점") or row.get("학점/이론/실습") or "").split("/")[0])
+        hours = (row.get("학점/이론/실습") or row.get("학점") or "").split("/")
+        credits = to_int(hours[0])
         capacity = to_int(row["정원"])
         if credits is None or capacity is None:
             errors.append(f"{number}번째 줄: 학점이나 정원이 숫자가 아니에요")
@@ -54,10 +74,13 @@ def read_courses(path):
             "name": row["과목명"],
             "category": row["교과구분"],
             "professor": row["담당교수"] or "미정",
-            "schedule": row["강의시간"] or "미정",
+            "schedule": row["강의시간"] or "시간 미정",
             "credits": credits,
             "capacity": capacity,
             "seats_left": to_int(row.get("여석") or "0") or 0,
+            "theory_hours": to_float(hours[1]) if len(hours) > 1 else 0,
+            "practice_hours": to_float(hours[2]) if len(hours) > 2 else 0,
+            **{column: row.get(name) or "" for name, column in DETAILS.items()},
         }
         if not (course["code"] and course["section"] and course["name"] and course["category"]):
             errors.append(f"{number}번째 줄: 과목번호, 분반, 과목명, 교과구분은 비어 있으면 안 돼요")
@@ -190,6 +213,13 @@ def to_int(text):
         return int(text)
     except ValueError:
         return None
+
+
+def to_float(text):
+    try:
+        return float(text)
+    except ValueError:
+        return 0
 
 
 def raise_if_any(path, errors):

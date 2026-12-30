@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { makeCourse } from '../test/courses'
 import { renderPage, startFakeServer } from '../test/fakeServer'
+import { setScreenWidth } from '../test/screen'
 import { CourseList } from './CourseList'
 
 const courses = [
   makeCourse({ id: 1, code: 'A', section: '001', name: '달빛 글쓰기' }),
   makeCourse({ id: 2, code: 'A', section: '002', name: '달빛 글쓰기' }),
-  makeCourse({ id: 3, code: 'B', section: '001', name: '바닷가 철학', category: '전공' }),
+  makeCourse({ id: 3, code: 'B', section: '001', name: '바닷가 철학', category: '전공선택', details: { language: '영어', remarks: '첫 시간에 조를 나눠요' } }),
 ]
 
 function heart(name: string) {
@@ -111,7 +112,7 @@ test('아무도 찜하지 않은 과목은 숫자 대신 확인 전이라고 하
   expect(screen.queryByText('7')).not.toBeInTheDocument()
 
   await userEvent.click(await heart('달빛 글쓰기 001분반 찜'))
-  expect(await screen.findByText('1분 안에 확인해요')).toBeInTheDocument()
+  expect(await screen.findByText('곧 확인해요')).toBeInTheDocument()
 })
 
 test('여석만 못 받으면 과목은 보여주고 알려준다', async () => {
@@ -124,4 +125,54 @@ test('여석만 못 받으면 과목은 보여주고 알려준다', async () => 
   server.failing.clear()
   await userEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
   expect(await screen.findAllByText('얼마 안 남음')).toHaveLength(3)
+})
+
+test('교과구분과 상세 조건으로 거르고, 한 번에 지운다', async () => {
+  startFakeServer({ courses })
+  renderPage(<CourseList />)
+
+  await userEvent.click(await screen.findByRole('button', { name: '전공' }))
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(screen.getByLabelText('학과/전공')).toHaveValue('')
+
+  await userEvent.click(screen.getByRole('button', { name: '조건 지우기' }))
+  expect(screen.getAllByRole('article')).toHaveLength(3)
+  expect(screen.queryByRole('button', { name: '조건 지우기' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '상세 조건 펼치기' }))
+  await userEvent.selectOptions(screen.getByLabelText('강의언어'), '영어')
+  expect(screen.getByRole('button', { name: '상세 조건 1 접기' })).toBeInTheDocument()
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  await waitFor(() => expect(decodeURIComponent(window.location.search)).toBe('?language=영어'))
+})
+
+test('표로 바꾸면 학교 화면의 칸이 모두 나오고, 표에서도 찜할 수 있고, 고른 것을 기억한다', async () => {
+  const server = startFakeServer({ courses })
+  const { unmount } = renderPage(<CourseList />)
+  await userEvent.click(await screen.findByRole('button', { name: '표' }))
+
+  const headers = screen.getAllByRole('columnheader').map((header) => header.textContent)
+  expect(headers).toHaveLength(24)
+  expect(headers).toEqual(expect.arrayContaining(['과목명', '여석', '강의형태', '이수단계', '수강유의사항', '특성화영역3']))
+
+  const row = screen.getByRole('row', { name: /바닷가 철학/ })
+  expect(within(row).getByText('3/3.0/0.0')).toBeInTheDocument()
+  expect(within(row).getByText('첫 시간에 조를 나눠요')).toBeInTheDocument()
+  expect(within(row).getByText('28')).toBeInTheDocument() // 신청 = 정원 30 - 여석 2
+
+  await userEvent.click(within(row).getByRole('button', { name: '바닷가 철학 001분반 찜' }))
+  await waitFor(() => expect(server.favorites).toEqual([3]))
+
+  unmount()
+  renderPage(<CourseList />)
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+})
+
+test('넓은 화면에서는 처음부터 표로 보여준다', async () => {
+  setScreenWidth(1440)
+  startFakeServer({ courses })
+  renderPage(<CourseList />)
+
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(screen.queryByRole('article')).not.toBeInTheDocument()
 })

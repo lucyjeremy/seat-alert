@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { fetchFavoriteCount } from '../api/favorites'
+import { CHECK_INTERVAL } from '../lib/checkInterval'
+import { COURSE_COLUMNS } from '../lib/courseColumns'
 import { findOpenCourses } from '../lib/findOpenCourses'
 import { REGISTRATION_PAGE_URL } from '../lib/registrationPage'
 import { useCourses } from '../lib/useCourses'
+import type { Course } from '../types/course'
 import { CopyButton } from './CopyButton'
 import { Footer } from './Footer'
 import { Notice } from './Notice'
@@ -113,6 +116,8 @@ export function CoursePage({ courseId }: { courseId: number }) {
               </p>
             </section>
 
+            <CourseInfoList course={course} />
+
             <SeatHistory course={course} />
 
             <section className="mt-8">
@@ -125,6 +130,27 @@ export function CoursePage({ courseId }: { courseId: number }) {
 
       <Footer />
     </div>
+  )
+}
+
+// 학교 조회 화면에 있는 나머지 칸. 안 적혀 있는 칸은 빼고 보여준다.
+function CourseInfoList({ course }: { course: Course }) {
+  const rows = COURSE_COLUMNS.filter((column) => !column.isBasic)
+    .map(({ label, read }) => ({ label, text: read(course) }))
+    .filter(({ text }) => text !== '')
+
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">과목 정보</h2>
+      <dl className="mt-3 divide-y divide-line rounded-2xl bg-white px-6 text-sm">
+        {rows.map(({ label, text }) => (
+          <div key={label} className="flex justify-between gap-6 py-3">
+            <dt className="shrink-0 text-sub">{label}</dt>
+            <dd className="text-right">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
@@ -153,7 +179,7 @@ function OpenCourses({ courses }: { courses: ReturnType<typeof findOpenCourses> 
       ) : (
         <p className="mt-3 rounded-2xl bg-white px-6 py-8 text-center text-sm">지금은 자리 있는 과목이 안 보여요.</p>
       )}
-      <p className="mt-3 text-sm text-sub">누군가 찜한 과목만 1분마다 확인해서, 여기 없는 과목에도 자리가 있을 수 있어요.</p>
+      <p className="mt-3 text-sm text-sub">누군가 찜한 과목만 {CHECK_INTERVAL}마다 확인해서, 여기 없는 과목에도 자리가 있을 수 있어요.</p>
     </>
   )
 }

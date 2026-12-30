@@ -48,6 +48,46 @@ test('여석을 모르는 과목은 따로 보여주고, 거기서 바로 찜할
   await waitFor(() => expect(server.favorites).toEqual([4]))
 })
 
+test('아무도 찜하지 않았을 때는 없다고 하지 않고, 시간이 맞는 과목을 바로 보여준다', async () => {
+  const unchecked = courses.map((course) => ({ ...course, seatsCheckedAt: null }))
+  const server = startFakeServer({ courses: unchecked })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+
+  expect(await screen.findByText('빈 시간에 맞는 과목 3개')).toBeInTheDocument()
+  expect(screen.queryByText('지금은 맞는 과목이 없어요.')).not.toBeInTheDocument()
+  expect(screen.queryByText('겹치는 과목')).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '맞는 과목 001분반 찜' }))
+  await waitFor(() => expect(server.favorites).toEqual([2]))
+})
+
+test('찜해서 자리가 나와도 보고 있던 목록은 접히지 않는다', async () => {
+  const seats = courses.map((course) => ({ ...course, seatsCheckedAt: null as string | null }))
+  startFakeServer({ courses: seats })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+  await userEvent.click(await screen.findByRole('button', { name: '맞는 과목 001분반 찜' }))
+
+  seats[1].seatsCheckedAt = new Date().toISOString() // 서버가 여석을 확인했다
+  expect(await screen.findByText('빈 시간에 지금 자리 있는 과목 1개', {}, { timeout: 8000 })).toBeInTheDocument()
+  expect(shownCourses()).toEqual(['맞는 과목'])
+  expect(screen.getByRole('button', { name: '모르는 과목 001분반 찜' })).toBeInTheDocument()
+}, 12_000)
+
+test('여석을 모르는 과목이 많으면 30개씩 보여준다', async () => {
+  const many = Array.from({ length: 45 }, (_, index) =>
+    makeCourse({ id: index + 1, name: `과목 ${index}`, schedule: '금09:00-10:15(가상관1)', seatsCheckedAt: null }),
+  )
+  startFakeServer({ courses: many })
+  renderPage(<FreeTimePage />)
+  await addClass(['월'], '09:00', '10:15')
+
+  expect(await screen.findAllByRole('button', { name: /찜$/ })).toHaveLength(30)
+  await userEvent.click(screen.getByRole('button', { name: '더 보기 남은 15개' }))
+  expect(screen.getAllByRole('button', { name: /찜$/ })).toHaveLength(45)
+})
+
 test('시간표는 기기에 남고 서버로는 보내지 않는다', async () => {
   const server = startFakeServer({ courses })
   const { unmount } = renderPage(<FreeTimePage />)

@@ -1,8 +1,10 @@
 package com.seatalert.course;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -36,6 +38,10 @@ class CourseApiTest {
 				.andExpect(jsonPath("$[0].schedule").isNotEmpty())
 				.andExpect(jsonPath("$[0].credits").isNumber())
 				.andExpect(jsonPath("$[0].capacity").isNumber())
+				.andExpect(jsonPath("$[*].details.classType", everyItem(not(emptyString()))))
+				.andExpect(jsonPath("$[*].details.department", everyItem(not(emptyString()))))
+				.andExpect(jsonPath("$[0].details.theoryHours").isNumber())
+				.andExpect(jsonPath("$[0].details.language").isString())
 				.andExpect(jsonPath("$[0].seatsLeft").doesNotExist()) // 여석은 따로 보낸다
 				.andExpect(header().string("Cache-Control", containsString("max-age=600")))
 				.andExpect(header().string("CDN-Cache-Control", "max-age=600"));

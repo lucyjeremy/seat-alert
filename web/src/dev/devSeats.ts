@@ -29,7 +29,7 @@ export async function createFakeHistory(courseId: number): Promise<void> {
   await request(`/${courseId}/fake-history`, 'POST')
 }
 
-// 1분을 기다리지 않고 바로 확인시킨다. 0에서 늘어난 과목과 보낸 알림 수가 돌아온다.
+// 다음 차례를 기다리지 않고 바로 확인시킨다. 0에서 늘어난 과목과 보낸 알림 수가 돌아온다.
 export async function checkDevSeats(): Promise<{ openings: Opening[]; sentAlerts: number }> {
   return (await request('/check', 'POST')).json()
 }

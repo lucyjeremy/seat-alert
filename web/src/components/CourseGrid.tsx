@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react'
+import type { CourseView } from '../lib/useCourseView'
 import type { Favorites } from '../lib/useFavorites'
 import type { Course } from '../types/course'
 import { CourseCard } from './CourseCard'
+import { CourseTable } from './CourseTable'
 import { Button } from './ui/Button'
 
-// 한꺼번에 그리는 카드 수. 과목이 3,000개일 때 다 그리면 느린 폰에서 첫 화면이 뜨는 데 26초가 걸렸다.
+// 한꺼번에 그리는 과목 수. 과목이 3,000개일 때 다 그리면 느린 폰에서 첫 화면이 뜨는 데 26초가 걸렸다.
 const PAGE_SIZE = 60
 
 type CourseGridProps = {
-  courses: Course[] // 카드로 보여줄 과목
+  courses: Course[] // 보여줄 과목
   allCourses: Course[] // 다른 분반을 찾을 전체 과목
   favorites: Favorites
+  view?: CourseView
 }
 
-export function CourseGrid({ courses, allCourses, favorites }: CourseGridProps) {
+export function CourseGrid({ courses, allCourses, favorites, view = 'cards' }: CourseGridProps) {
   const [limit, setLimit] = useState(PAGE_SIZE)
   const favoriteIds = favorites.favoriteIds ?? []
 
@@ -37,26 +40,37 @@ export function CourseGrid({ courses, allCourses, favorites }: CourseGridProps) 
 
   if (courses.length === 0) return null
 
+  function toggle(course: Course) {
+    favorites.change({ courseIds: [course.id], favorite: !favoriteIds.includes(course.id) })
+  }
+
+  const shown = courses.slice(0, limit)
+  const canFavorite = favorites.favoriteIds !== undefined
+
   return (
     <>
-      <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {courses.slice(0, limit).map((course) => {
-          const isFavorite = favoriteIds.includes(course.id)
-          const otherSections = findOtherSections(course)
-          return (
-            <li key={course.id}>
-              <CourseCard
-                course={course}
-                isFavorite={isFavorite}
-                canFavorite={favorites.favoriteIds !== undefined}
-                otherSectionCount={otherSections.length}
-                onToggleFavorite={() => favorites.change({ courseIds: [course.id], favorite: !isFavorite })}
-                onFavoriteOtherSections={() => favorites.change({ courseIds: otherSections, favorite: true })}
-              />
-            </li>
-          )
-        })}
-      </ul>
+      {view === 'table' && (
+        <CourseTable courses={shown} favoriteIds={favoriteIds} canFavorite={canFavorite} onToggleFavorite={toggle} />
+      )}
+      {view === 'cards' && (
+        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((course) => {
+            const otherSections = findOtherSections(course)
+            return (
+              <li key={course.id}>
+                <CourseCard
+                  course={course}
+                  isFavorite={favoriteIds.includes(course.id)}
+                  canFavorite={canFavorite}
+                  otherSectionCount={otherSections.length}
+                  onToggleFavorite={() => toggle(course)}
+                  onFavoriteOtherSections={() => favorites.change({ courseIds: otherSections, favorite: true })}
+                />
+              </li>
+            )
+          })}
+        </ul>
+      )}
       {hiddenCount > 0 && (
         <Button color="plain" size="large" wide onClick={() => setLimit(limit + PAGE_SIZE)} className="mt-4">
           더 보기 <span className="font-normal text-sub">남은 {hiddenCount.toLocaleString()}개</span>

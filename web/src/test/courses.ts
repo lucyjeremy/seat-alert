@@ -1,7 +1,9 @@
-import type { Course } from '../types/course'
+import type { Course, CourseDetails } from '../types/course'
+
+type Changes = Partial<Omit<Course, 'details'>> & { details?: Partial<CourseDetails> }
 
 // 바꾸고 싶은 칸만 적으면 나머지는 채워주는 가짜 과목
-export function makeCourse(changes: Partial<Course> = {}): Course {
+export function makeCourse({ details, ...changes }: Changes = {}): Course {
   return {
     id: 1,
     code: 'DEMO101',
@@ -15,6 +17,26 @@ export function makeCourse(changes: Partial<Course> = {}): Course {
     seatsLeft: 2,
     seatsCheckedAt: new Date().toISOString(),
     seatsUnknown: false,
+    details: {
+      classType: '대면',
+      area: '',
+      level: '교양(3학점)',
+      theoryHours: 3,
+      practiceHours: 0,
+      teachingMethod: '',
+      language: '',
+      careerLink: '',
+      eligibility: '',
+      remarks: '',
+      department: '가상교양학부',
+      passFail: '',
+      exchangeBlocked: '',
+      difficulty: '강의형',
+      specialArea1: '',
+      specialArea2: '',
+      specialArea3: '',
+      ...details,
+    },
     ...changes,
   }
 }

@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
@@ -18,6 +19,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
 	List<Course> findAllByOrderByCodeAscSectionAsc();
 
+	List<Course> findByCodeStartingWithAndDetailsClassType(String code, String classType);
+
 	// 한 기기라도 찜한 과목
 	@Query("select c from Course c where exists (select 1 from Favorite f where f.courseId = c.id)")
 	List<Course> findFavorited();
@@ -27,6 +30,11 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from Course c where c.id in :ids order by c.id")
 	List<Course> findAllForUpdate(Collection<Long> ids);
+
+	// 여석이 그대로인 과목은 확인한 시각만 한꺼번에 고친다.
+	@Modifying
+	@Query("update Course c set c.seatsCheckedAt = :checkedAt where c.id in :ids")
+	void updateCheckedAt(Collection<Long> ids, Instant checkedAt);
 
 	// 여석을 한 번이라도 확인한 과목의 여석. 과목 전체를 읽지 않고 세 칸만 읽는다.
 	@Query("""

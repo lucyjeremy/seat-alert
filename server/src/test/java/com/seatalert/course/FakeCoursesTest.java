@@ -25,6 +25,15 @@ class FakeCoursesTest {
 	}
 
 	@Test
+	void 과목이_40개만_있어도_조건마다_고를_것이_골고루_있다() {
+		List<Course> few = FakeCourses.create(40, 1);
+		assertThat(few).extracting(Course::getCategory).contains("교양필수", "교선핵심", "전공필수", "전공선택", "교직");
+		assertThat(few).extracting(course -> course.getDetails().classType()).contains("대면", "원격(사이버)");
+		assertThat(few).extracting(course -> course.getDetails().language()).contains("", "영어");
+		assertThat(few).extracting(course -> course.getDetails().department()).hasSizeGreaterThan(3);
+	}
+
+	@Test
 	void 꽉_찬_과목과_자리_있는_과목이_모두_있다() {
 		assertThat(courses).anyMatch(course -> course.getSeatsLeft() == 0);
 		assertThat(courses).anyMatch(course -> course.getSeatsLeft() > 0);

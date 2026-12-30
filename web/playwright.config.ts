@@ -19,7 +19,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${gradlew} -p ../server bootJar -q && java -jar ../server/build/libs/seat-alert-server-0.0.1-SNAPSHOT.jar --seat-alert.dev-tools=true`,
+      command: `${gradlew} -p ../server bootJar -q && java -jar ../server/build/libs/seat-alert-server-0.0.1-SNAPSHOT.jar --seat-alert.dev-tools=true --seat-alert.check-interval=1d --seat-alert.unknown-after=1s`,
       url: 'http://127.0.0.1:8081/api/courses',
       reuseExistingServer: !process.env.CI, // 시험용 서버를 이미 켜뒀으면 그걸 쓴다
       timeout: 180_000,

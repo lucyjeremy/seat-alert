@@ -5,7 +5,8 @@ import { fetchSeats } from '../api/seats'
 import type { Seat } from '../api/seats'
 import type { Course, CourseInfo } from '../types/course'
 
-// 과목은 거의 안 바뀌니 한 시간에 한 번만, 여석은 서버가 1분마다 확인하니까 1분마다 다시 받는다.
+// 과목은 거의 안 바뀌니 한 시간에 한 번만, 여석은 1분마다 다시 받는다.
+// 서버는 더 자주 확인하지만, 화면까지 그만큼 자주 받으면 Vercel 무료 한도를 금방 다 쓴다. 급한 소식은 알림으로 간다.
 const COURSES_REFRESH_MS = 60 * 60_000
 const SEATS_REFRESH_MS = 60_000
 

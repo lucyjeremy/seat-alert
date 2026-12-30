@@ -76,7 +76,7 @@ class DevSeatController {
 				.saveAll(FakeSeatHistory.create(courseId, course.getSeatsLeft(), Instant.now(), courseId));
 	}
 
-	// 1분을 기다리지 않고 바로 확인한다.
+	// 다음 차례를 기다리지 않고 바로 확인한다.
 	@PostMapping("/check")
 	CheckResult check() {
 		return seatChecker.check();

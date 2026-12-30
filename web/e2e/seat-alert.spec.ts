@@ -7,7 +7,7 @@ function callDev(request: APIRequestContext, method: string, path: string) {
   return request.fetch(`http://127.0.0.1:8081/api/dev${path}`, { method, failOnStatusCode: true })
 }
 
-// 1분을 기다리지 않게, 가짜 여석을 바꾸고 바로 확인시킨다.
+// 여석은 저절로 확인하지 않게 꺼뒀다. 가짜 여석을 바꾸고 직접 확인시킨다.
 async function changeSeats(request: APIRequestContext, courseId: number, seatsLeft: number) {
   await callDev(request, 'PUT', `/seats/${courseId}?seatsLeft=${seatsLeft}`)
   return (await callDev(request, 'POST', '/seats/check')).json()
@@ -45,6 +45,23 @@ test('찜하면 새로고침해도 남고, 다른 기기에는 안 보인다', a
   await otherPhone.goto('/')
   await expect(otherPhone.getByRole('button', { name: '찜한 과목만 0' })).toBeVisible()
   await otherPhone.close()
+})
+
+test('넓은 화면의 표에서 조건으로 찾고 찜하면, 새로고침해도 조건과 찜이 남는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '전공', exact: true }).click()
+  await page.getByLabel('강의형태').selectOption('대면')
+  await expect(page).toHaveURL(/group=.*type=/)
+
+  const first = page.getByRole('table').getByRole('button', { name: /찜$/ }).first()
+  const name = (await first.getAttribute('aria-label'))!
+  await first.click()
+  await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByLabel('강의형태')).toHaveValue('대면')
+  await expect(page.getByRole('table').getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('자리가 나면 과목 화면에서 여석을 보고 과목번호를 복사한다', async ({ page, request }) => {
@@ -93,13 +110,16 @@ test('내 수업과 안 겹치면서 지금 자리 있는 과목만 찾는다', 
   await expect(page.getByText('수 14:00~15:00')).toBeVisible()
 })
 
-test('여석을 세 번 이어서 못 읽으면 지금 확인 안 된다고 알린다', async ({ page, request }) => {
+test('여석을 계속 못 읽으면 지금 확인 안 된다고 알린다', async ({ page, request }) => {
   await page.goto('/')
   await heart(page, '새벽 산책 심리학', '001').click()
   await expect(page.getByRole('button', { name: '찜한 과목만 1' })).toBeVisible()
   await callDev(request, 'POST', '/seats/check')
   await callDev(request, 'PUT', '/seats/failing?value=true')
-  for (let count = 0; count < 3; count++) await callDev(request, 'POST', '/seats/check')
+  // 시험에서는 1초 넘게 못 읽으면 '확인 안 됨'으로 본다.
+  await callDev(request, 'POST', '/seats/check')
+  await page.waitForTimeout(1100)
+  await callDev(request, 'POST', '/seats/check')
 
   await page.goto('/?favorite=1')
   await expect(page.getByText('지금 확인 안 됨')).toBeVisible()
@@ -162,7 +182,7 @@ test('화면에 오류가 나면 안내를 보여주고, 누구인지 알 수 �
   expect(reports).toHaveLength(0)
 
   // 서버가 엉뚱한 답을 주면 화면이 깨진다.
-  await page.route('**/api/courses', (route) => route.fulfill({ json: [{ id: 1 }] }))
+  await page.route('**/api/courses?*', (route) => route.fulfill({ json: [{ id: 1 }] }))
   await page.goto('/?q=비밀검색어')
   await expect(page.getByText('화면에 문제가 생겼어요')).toBeVisible()
   await expect.poll(() => reports.length).toBe(1)
@@ -248,8 +268,11 @@ test('관리자가 꾸며 쓴 공지가 학생 화면에 그대로 나오고, �
 })
 
 // 글자가 바탕과 잘 구분되는지, 화면을 읽어주는 기능으로도 쓸 수 있는지 axe라는 도구로 본다.
-for (const path of ['/', '/?favorite=1', '/courses/1', '/free-time', '/inquiries', '/privacy', '/notices', '/admin']) {
-  test(`누구나 쓸 수 있는 화면인지 검사한다: ${path}`, async ({ page }) => {
+// 넓은 화면(1440)에서는 과목이 표로 나온다.
+const phonePages = ['/', '/?favorite=1', '/courses/1', '/free-time', '/inquiries', '/privacy', '/notices', '/admin']
+for (const [path, width] of [...phonePages.map((path) => [path, 412] as const), ['/', 1440] as const]) {
+  test(`누구나 쓸 수 있는 화면인지 검사한다: ${path} (너비 ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeVisible()
     await page.waitForLoadState('networkidle')

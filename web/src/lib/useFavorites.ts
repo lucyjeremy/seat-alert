@@ -3,6 +3,10 @@ import { addFavorite, fetchFavorites, removeFavorite } from '../api/favorites'
 
 const KEY = ['favorites']
 
+// 찜하면 서버가 곧 여석을 확인한다. Vercel이 5초 동안 옛날 답을 갖고 있어서 그 뒤에 받는다.
+const SEATS_READY_MS = 6_000
+let seatsTimer: ReturnType<typeof setTimeout> | undefined
+
 // 과목마다 마지막으로 보낸 요청
 const lastRequests = new Map<number, Promise<void>>()
 
@@ -48,6 +52,13 @@ export function useFavorites() {
       queryClient.setQueryData<number[]>(KEY, (current = []) =>
         apply(current, { courseIds: context.changedIds, favorite: !change.favorite }),
       )
+    },
+
+    // 1분을 기다리지 않고 방금 찜한 과목의 여석을 보여준다. 여러 개를 이어서 찜하면 마지막에 한 번만 받는다.
+    onSuccess: (_data, change) => {
+      if (!change.favorite) return
+      clearTimeout(seatsTimer)
+      seatsTimer = setTimeout(() => queryClient.invalidateQueries({ queryKey: ['seats'] }), SEATS_READY_MS)
     },
 
     // 마지막 요청까지 끝나면 서버에 저장된 찜과 다시 맞춘다.

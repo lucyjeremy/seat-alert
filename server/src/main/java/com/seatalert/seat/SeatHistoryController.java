@@ -17,7 +17,7 @@ import com.seatalert.cache.SharedCache;
 class SeatHistoryController {
 
 	private static final Duration PERIOD = Duration.ofDays(7);
-	// 1분마다 바뀌는 과목이면 일주일에 만 개까지 쌓인다. 폰이 버겁지 않게 최근 것만 보낸다.
+	// 자주 바뀌는 과목은 일주일에 수만 개도 쌓일 수 있다. 폰이 버겁지 않게 최근 것만 보낸다.
 	private static final Limit MAX_RECORDS = Limit.of(2000);
 
 	// 화면의 web/src/api/seatHistory.ts와 칸 이름이 같아야 한다.
