@@ -2,8 +2,10 @@ package com.seatalert.seat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,6 +65,9 @@ class SeatCheckerTest {
 	private SeatRecorder seatRecorder;
 
 	@Autowired
+	private SeatStream seatStream;
+
+	@Autowired
 	private SeatAlerter seatAlerter;
 
 	@Autowired
@@ -111,7 +116,8 @@ class SeatCheckerTest {
 	}
 
 	private SeatChecker createChecker(SeatSource source, Duration unknownAfter) {
-		return new SeatChecker(courseRepository, source, seatRecorder, seatAlerter, dailyStatRepository, unknownAfter);
+		return new SeatChecker(courseRepository, source, seatRecorder, seatStream, seatAlerter, dailyStatRepository,
+				unknownAfter);
 	}
 
 	@Test
@@ -145,8 +151,8 @@ class SeatCheckerTest {
 	void DB가_막혀서_못_알린_자리는_다음_확인_때_다시_알린다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
 		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(new AlertResult(1, 0));
-		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository,
-				UNKNOWN_AFTER);
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, seatStream, blocked,
+				dailyStatRepository, UNKNOWN_AFTER);
 
 		fakeSeatSource.changeSeats(full.getId(), 3);
 		assertThat(checker.check().sentAlerts()).isZero();
@@ -160,11 +166,27 @@ class SeatCheckerTest {
 	}
 
 	@Test
+	void 열린_화면에_못_보내도_알림은_간다() {
+		SeatStream broken = mock(SeatStream.class);
+		doThrow(new IllegalStateException("화면에 보내기 실패")).when(broken).publish(any(), any(), any(), any());
+		SeatAlerter alerter = mock(SeatAlerter.class);
+		when(alerter.alert(anyList())).thenReturn(new AlertResult(1, 0));
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, broken, alerter,
+				dailyStatRepository, UNKNOWN_AFTER);
+
+		fakeSeatSource.changeSeats(full.getId(), 3);
+
+		assertThat(checker.check().sentAlerts()).isEqualTo(1);
+		verify(broken).publish(any(), any(), any(), any());
+		verify(alerter).alert(argThat(changes -> changes.size() == 1 && changes.getFirst().after() == 3));
+	}
+
+	@Test
 	void 다시_알리기_전에_자리가_다_차면_알리지_않는다() {
 		SeatAlerter blocked = mock(SeatAlerter.class);
 		when(blocked.alert(anyList())).thenThrow(new IllegalStateException("DB가 막힘")).thenReturn(AlertResult.NONE);
-		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, blocked, dailyStatRepository,
-				UNKNOWN_AFTER);
+		SeatChecker checker = new SeatChecker(courseRepository, fakeSeatSource, seatRecorder, seatStream, blocked,
+				dailyStatRepository, UNKNOWN_AFTER);
 
 		fakeSeatSource.changeSeats(full.getId(), 3);
 		checker.check();
@@ -294,6 +316,7 @@ class SeatCheckerTest {
 				.andExpect(jsonPath("$[?(@.courseId == %d)].seatsLeft".formatted(open.getId())).value(open.getSeatsLeft()))
 				.andExpect(jsonPath("$[?(@.courseId == %d)].checkedAt".formatted(open.getId())).isNotEmpty())
 				.andExpect(jsonPath("$[?(@.courseId == %d)].unknown".formatted(open.getId())).value(false))
+				.andExpect(jsonPath("$[?(@.courseId == %d)].watched".formatted(open.getId())).value(true))
 				// 확인한 적 없는 과목은 보내지 않는다. 처음 넣은 숫자를 지금 여석으로 착각하지 않게.
 				.andExpect(jsonPath("$[?(@.courseId == %d)]".formatted(notFavorite.getId())).isEmpty());
 	}
