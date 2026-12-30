@@ -52,6 +52,14 @@ test('기록보다 먼저 온 여석을 끝에 붙여서, 다 찬 자리를 아�
   expect(addLatest(records, full).at(-1)).toEqual({ changedAt: checkedAt, before: 1, after: 0 })
   expect(findOpenings(addLatest(records, full), at('10:00'))[0].lastedMinutes).toBe(5)
 
+  // 여석이 그대로인 채 다시 확인하면 처음 본 시각을 그대로 쓰고, 여석이나 기록이 또 바뀌면 새로 붙인다.
+  const added = addLatest(records, full).at(-1)!
+  const later = { ...full, seatsCheckedAt: new Date(at('11:40')).toISOString() }
+  expect(addLatest(records, later, added).at(-1)).toBe(added)
+  expect(addLatest(records, { ...later, seatsLeft: 3 }, added).at(-1)).toMatchObject({ after: 3, changedAt: later.seatsCheckedAt })
+  const refetched = [...records, record('11:10', 1, 0), record('11:20', 0, 1)]
+  expect(addLatest(refetched, later, added).at(-1)).toMatchObject({ after: 0, changedAt: later.seatsCheckedAt })
+
   // 기록과 같거나, 기록이 더 새것이거나, 확인한 적이 없으면 그대로 둔다.
   expect(addLatest(records, { ...full, seatsLeft: 1 })).toBe(records)
   expect(addLatest(records, { ...full, seatsCheckedAt: new Date(at('10:59')).toISOString() })).toBe(records)
