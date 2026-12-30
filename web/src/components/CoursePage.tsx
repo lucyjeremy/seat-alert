@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
 import { fetchFavoriteCount } from '../api/favorites'
 import { CHECK_INTERVAL } from '../lib/checkInterval'
 import { COURSE_COLUMNS } from '../lib/courseColumns'
 import { findOpenCourses } from '../lib/findOpenCourses'
 import { REGISTRATION_PAGE_URL } from '../lib/registrationPage'
 import { useCourses } from '../lib/useCourses'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import type { Course } from '../types/course'
 import { CopyButton } from './CopyButton'
 import { Footer } from './Footer'
@@ -16,26 +15,18 @@ import { SeatHistory } from './SeatHistory'
 import { BackLink } from './ui/BackLink'
 import { buttonStyle } from './ui/buttonStyle'
 
-const RECHECK_MS = 6_000
-
 function goToFavorites() {
   window.location.assign('/?favorite=1')
 }
 
 // 자리가 났다는 알림을 누르면 나오는 화면. 주소는 /courses/과목id
 export function CoursePage({ courseId }: { courseId: number }) {
-  const { data: courses, isError, isFetching, refetch } = useCourses()
-  const { data: favoriteCount } = useQuery({
+  const { data: courses, isError, refetch } = useCourses()
+  const { data: favoriteCount } = useRefreshingQuery({
     queryKey: ['favorite-count', courseId],
     queryFn: () => fetchFavoriteCount(courseId),
   })
   const course = courses?.find((other) => other.id === courseId)
-
-  // 알림을 받자마자 열면 Vercel이 갖고 있던 5초 전 여석이 나올 수 있다. 조금 뒤에 한 번 더 확인한다.
-  useEffect(() => {
-    const timer = setTimeout(refetch, RECHECK_MS)
-    return () => clearTimeout(timer)
-  }, [refetch])
 
   return (
     <div className="mx-auto max-w-md px-5 py-8">
@@ -71,7 +62,6 @@ export function CoursePage({ courseId }: { courseId: number }) {
             {isError && (
               <RetryMessage
                 message="지금 여석을 확인하지 못했어요. 마지막으로 받은 숫자예요."
-                isFetching={isFetching}
                 onRetry={() => refetch()}
               />
             )}

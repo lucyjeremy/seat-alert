@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { fetchNotices } from '../api/notices'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
+import { useNotices } from '../lib/useNotices'
 import { Footer } from './Footer'
 import { Notice } from './Notice'
 import { NoticeBody } from './NoticeBody'
@@ -8,7 +7,7 @@ import { BackLink } from './ui/BackLink'
 
 // 공지를 모아 보는 화면. 주소는 /notices
 export function NoticeBoardPage() {
-  const { data: notices, isError, refetch } = useQuery({ queryKey: ['notices'], queryFn: fetchNotices })
+  const { data: notices, isError, refetch } = useNotices()
 
   return (
     <div className="mx-auto max-w-xl px-5 py-8">

@@ -40,7 +40,7 @@ public class FavoriteController {
 	// 이 과목을 찜한 기기 수. 누가 찜했는지는 알려주지 않는다.
 	@GetMapping("/{courseId}/count")
 	public ResponseEntity<Long> count(@PathVariable Long courseId) {
-		return SharedCache.ok(favoriteService.count(courseId), Duration.ZERO, Duration.ofSeconds(10));
+		return SharedCache.ok(favoriteService.count(courseId), Duration.ZERO, Duration.ofSeconds(1));
 	}
 
 	@PutMapping("/{courseId}")

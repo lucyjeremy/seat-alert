@@ -31,15 +31,15 @@ class SeatController {
 		this.seatStream = seatStream;
 	}
 
-	// 한 번이라도 여석을 확인한 과목만 보낸다. 바로 받는 연결이 안 되는 화면은 이것을 1분마다 다시 받는다.
-	// Vercel이 5초 동안 갖고 있으면서 대신 답해준다. 학생이 몇 명이든 우리 서버에는 5초에 한 번쯤만 온다.
+	// 한 번이라도 여석을 확인한 과목만 보낸다. 바로 받는 연결이 안 되는 화면은 이것을 1초마다 다시 받는다.
+	// Vercel이 1초 동안 갖고 있으면서 대신 답해준다. 학생이 몇 명이든 우리 서버에는 1초에 한 번쯤만 온다.
 	@GetMapping("/api/seats")
 	ResponseEntity<List<SeatResponse>> list() {
 		List<SeatResponse> seats = courseRepository.findCheckedSeats().stream()
 				.map(seat -> new SeatResponse(seat.id(), seat.seatsLeft(), seat.checkedAt(),
 						seatChecker.isUnknown(seat.id()), seatStream.isWatched(seat.id())))
 				.toList();
-		return SharedCache.ok(seats, Duration.ZERO, Duration.ofSeconds(5));
+		return SharedCache.ok(seats, Duration.ZERO, Duration.ofSeconds(1));
 	}
 
 	// 연결을 열어두고 여석이 바뀔 때마다 보낸다. Vercel을 거치지 않고 화면이 이 서버에 바로 연결한다.

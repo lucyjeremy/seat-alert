@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { fetchMyInquiries, KIND_LABEL } from '../api/inquiries'
 import type { MyInquiry } from '../api/inquiries'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { Footer } from './Footer'
 import { InquiryForm } from './InquiryForm'
 import { RetryMessage } from './RetryMessage'
@@ -9,7 +9,7 @@ import { BackLink } from './ui/BackLink'
 
 // 문의를 보내고 답변을 보는 화면. 주소는 /inquiries
 export function InquiryPage() {
-  const { data: inquiries, isError, isFetching, refetch } = useQuery({
+  const { data: inquiries, isError, refetch } = useRefreshingQuery({
     queryKey: ['inquiries'],
     queryFn: fetchMyInquiries,
   })
@@ -25,9 +25,7 @@ export function InquiryPage() {
       <main>
         <InquiryForm />
 
-        {isError && (
-          <RetryMessage message="보낸 문의를 불러오지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
-        )}
+        {isError && <RetryMessage message="보낸 문의를 불러오지 못했어요." onRetry={() => refetch()} />}
         {inquiries && inquiries.length > 0 && (
           <section className="mt-10">
             <h2 className="text-lg font-semibold">내가 보낸 문의</h2>

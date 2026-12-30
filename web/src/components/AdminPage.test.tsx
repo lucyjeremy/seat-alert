@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { AdminDay, AdminInquiry, AdminStatus } from '../api/admin'
 import { renderPage } from '../test/fakeServer'
+import { makeGate } from '../test/gate'
 import { AdminPage } from './AdminPage'
 
 const KEY = 'right-key'
@@ -26,6 +27,8 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
     stopped: false,
     inquiries: [] as AdminInquiry[],
     requests: [] as string[],
+    lateArrivals: {} as Record<string, Promise<void>>, // 이 요청은 여기 적은 것이 끝나야 서버에 닿는다
+    lateAnswers: {} as Record<string, Promise<void>>, // 이 요청의 답은 여기 적은 것이 끝나야 화면에 닿는다
     expireToken: () => {
       server.token = `${server.token}+`
     },
@@ -34,6 +37,13 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const request = `${init?.method ?? 'GET'} ${path.replace('/api/admin', '')}`
     server.requests.push(request)
+    await server.lateArrivals[request]
+    const response = answer(request, init)
+    await server.lateAnswers[request]
+    return response
+  })
+
+  function answer(request: string, init?: RequestInit): Response {
     if (server.failing.has(request)) return new Response(null, { status: 500 })
 
     if (request === 'POST /session') {
@@ -63,8 +73,12 @@ function startAdminServer({ cookie = false, failing = [] as string[] } = {}) {
     }
     if (request === 'PUT /alerts') server.stopped = JSON.parse(String(init?.body)).stopped
     return Response.json({ stopped: server.stopped, changedAt: '2026-12-30T01:00:00Z' })
-  })
+  }
   return server
+}
+
+function countRequests(server: { requests: string[] }, request: string): number {
+  return server.requests.filter((other) => other === request).length
 }
 
 test('열쇠가 틀리면 알려주고, 맞으면 관리자 화면이 나온다', async () => {
@@ -81,6 +95,20 @@ test('열쇠가 틀리면 알려주고, 맞으면 관리자 화면이 나온다'
 
   expect(await screen.findByText('여석을 잘 확인하고 있어요')).toBeInTheDocument()
   expect(screen.queryByLabelText('관리자 열쇠')).not.toBeInTheDocument()
+})
+
+test('로그인하고 답을 기다리는 동안 연결하지 못했다고 하지 않는다', async () => {
+  const server = startAdminServer()
+  renderPage(<AdminPage />)
+  await userEvent.type(await screen.findByLabelText('관리자 열쇠'), KEY)
+  const answer = makeGate()
+  server.lateAnswers['GET /alerts'] = answer.opened
+  await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+  expect(await screen.findByRole('status', { name: '불러오는 중이에요' })).toBeInTheDocument()
+  expect(screen.queryByText('서버에 연결하지 못했어요')).not.toBeInTheDocument()
+  answer.open()
+  expect(await screen.findByText('여석을 잘 확인하고 있어요')).toBeInTheDocument()
 })
 
 test('로그인이 남아 있으면 열쇠를 묻지 않고, 출입증은 한 번만 받는다', async () => {
@@ -126,6 +154,25 @@ test('확인 기록을 못 불러와도 멈춤 스위치는 쓸 수 있다', asy
   expect(await screen.findByText(/확인 기록을 불러오지 못했어요/, undefined, { timeout: 3000 })).toBeInTheDocument()
 })
 
+test('멈추는 사이에 부른 옛 답이 늦게 와도 멈춘 상태를 덮지 않는다', async () => {
+  const server = startAdminServer({ cookie: true })
+  renderPage(<AdminPage />)
+  const stop = await screen.findByRole('button', { name: '모든 알림 멈추기' })
+  const arrive = makeGate()
+  const answer = makeGate()
+  server.lateArrivals['PUT /alerts'] = arrive.opened
+  await userEvent.click(stop)
+  server.lateAnswers['GET /alerts'] = answer.opened
+  const before = countRequests(server, 'GET /alerts')
+  await waitFor(() => expect(countRequests(server, 'GET /alerts')).toBeGreaterThan(before), { timeout: 3000 })
+
+  arrive.open()
+  expect(await screen.findByText('모든 알림을 멈췄어요')).toBeInTheDocument()
+  answer.open()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.getByText('모든 알림을 멈췄어요')).toBeInTheDocument()
+})
+
 test('멈추지 못했으면 멈췄다고 하지 않는다', async () => {
   startAdminServer({ cookie: true, failing: ['PUT /alerts'] })
   renderPage(<AdminPage />)
@@ -157,6 +204,25 @@ test('로그아웃하면 로그인 화면으로 돌아간다', async () => {
 
   expect(await screen.findByLabelText('관리자 열쇠')).toBeInTheDocument()
   expect(server.cookie).toBe(false)
+})
+
+test('로그아웃하는 사이에 출입증을 새로 받았어도 로그인 화면으로 돌아간다', async () => {
+  const server = startAdminServer({ cookie: true })
+  renderPage(<AdminPage />)
+  const logout = await screen.findByRole('button', { name: '로그아웃' })
+  const arrive = makeGate()
+  const answer = makeGate()
+  server.lateArrivals['DELETE /session'] = arrive.opened
+  server.lateAnswers['POST /session/refresh'] = answer.opened
+  await userEvent.click(logout)
+  const before = countRequests(server, 'POST /session/refresh')
+  // 1초마다 받는 요청이 새 출입증을 찾는다.
+  await waitFor(() => expect(countRequests(server, 'POST /session/refresh')).toBeGreaterThan(before), { timeout: 3000 })
+
+  arrive.open()
+  await waitFor(() => expect(server.cookie).toBe(false))
+  answer.open()
+  expect(await screen.findByLabelText('관리자 열쇠')).toBeInTheDocument()
 })
 
 test('문의에 답변하면 기다리는 수가 줄고 알림을 보냈다고 알려준다', async () => {
@@ -213,7 +279,11 @@ test('쓰는 도중에 로그인이 풀려도, 다시 로그인하면 쓰던 답
   server.cookie = false
   await userEvent.click(screen.getByRole('button', { name: '모든 알림 멈추기' }))
   await userEvent.type(await screen.findByLabelText('관리자 열쇠'), KEY)
+  const answer = makeGate()
+  server.lateAnswers['GET /alerts'] = answer.opened
   await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+  await waitFor(() => expect(server.requests.at(-1)).toMatch(/^GET/))
+  answer.open()
 
   await waitFor(() => expect(screen.queryByLabelText('관리자 열쇠')).not.toBeInTheDocument())
   expect(screen.getByLabelText('답변')).toHaveValue('길게 쓰던 답변')

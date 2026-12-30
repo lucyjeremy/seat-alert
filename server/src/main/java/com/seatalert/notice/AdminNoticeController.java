@@ -36,7 +36,7 @@ public class AdminNoticeController {
 		this.noticeRepository = noticeRepository;
 	}
 
-	// 학생용 주소는 1분 전 것일 수 있어서, 관리자는 DB에서 바로 읽는다.
+	// 학생용 주소는 1초 전 것일 수 있어서, 관리자는 DB에서 바로 읽는다.
 	@GetMapping
 	public List<NoticeResponse> list() {
 		return noticeRepository.findAllByOrderByIdDesc(NoticeController.MAX).stream().map(NoticeResponse::from).toList();

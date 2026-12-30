@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { answerInquiry, fetchInquiries, fetchInquiryPhoto, setAlertsMe } from '../api/admin'
 import type { AdminInquiry } from '../api/admin'
 import { KIND_LABEL } from '../api/inquiries'
 import { ADMIN_QUERY } from '../lib/adminQuery'
 import { formatCheckedAt } from '../lib/formatCheckedAt'
+import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import { RetryMessage } from './RetryMessage'
 import { Button } from './ui/Button'
 
@@ -13,7 +14,7 @@ const queryKey = ['admin', 'inquiries']
 // 관리자 화면의 문의 목록. 여기서 바로 답변한다.
 export function AdminInquiries() {
   const queryClient = useQueryClient()
-  const { data, isError, isFetching, refetch } = useQuery({ queryKey, queryFn: fetchInquiries, ...ADMIN_QUERY })
+  const { data, isError, refetch } = useRefreshingQuery({ queryKey, queryFn: fetchInquiries, ...ADMIN_QUERY })
   const alertsMe = useMutation({
     mutationFn: setAlertsMe,
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
@@ -24,9 +25,7 @@ export function AdminInquiries() {
       <h2 className="text-lg font-semibold">
         문의{data && data.waiting > 0 && <span className="text-warn"> 답변 기다림 {data.waiting}</span>}
       </h2>
-      {isError && (
-        <RetryMessage message="문의를 불러오지 못했어요." isFetching={isFetching} onRetry={() => refetch()} />
-      )}
+      {isError && <RetryMessage message="문의를 불러오지 못했어요." onRetry={() => refetch()} />}
       {data && (
         <>
           <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm">

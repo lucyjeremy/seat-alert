@@ -22,7 +22,7 @@ export function toSeatPoints(records: SeatRecord[], from: number): SeatPoint[] {
   return points
 }
 
-// 여석은 바뀌자마자 오지만 기록은 1분마다 받는다. 그사이에 바뀐 것을 끝에 붙인다.
+// 여석은 바뀌자마자 오지만 기록은 1초마다 따로 받는다. 그사이에 바뀐 것을 끝에 붙인다.
 // 안 붙이면 여석은 0인데 기록에는 '아직 있어요'라고 나오는 때가 있다.
 // added는 지난번에 붙인 것이다. 확인한 시각은 여석이 그대로여도 계속 새것이 되니, 같은 변화면 처음 본 시각을 그대로 쓴다.
 export function addLatest(records: SeatRecord[], course: Course, added?: SeatRecord): SeatRecord[] {

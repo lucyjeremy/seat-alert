@@ -1,12 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { addFavorite, fetchFavorites, removeFavorite } from '../api/favorites'
-import { SEATS_KEY } from './liveSeats'
+import { REFRESH_MS, useRefreshingQuery } from './useRefreshingQuery'
 
 const KEY = ['favorites']
-
-// 찜하면 서버가 곧 여석을 확인한다. Vercel이 5초 동안 옛날 답을 갖고 있어서 그 뒤에 받는다.
-const SEATS_READY_MS = 6_000
-let seatsTimer: ReturnType<typeof setTimeout> | undefined
 
 // 과목마다 마지막으로 보낸 요청
 const lastRequests = new Map<number, Promise<void>>()
@@ -33,7 +29,12 @@ function apply(current: number[], { courseIds, favorite }: Change): number[] {
 
 export function useFavorites() {
   const queryClient = useQueryClient()
-  const query = useQuery({ queryKey: KEY, queryFn: fetchFavorites })
+  // 찜은 이 기기에서만 바뀌니 한 번 받으면 다시 묻지 않는다. 못 받았으면 받을 때까지 1초마다 해본다.
+  const query = useRefreshingQuery({
+    queryKey: KEY,
+    queryFn: fetchFavorites,
+    refetchInterval: ({ state }) => (state.data ? false : REFRESH_MS),
+  })
 
   const mutation = useMutation({
     mutationKey: KEY,
@@ -55,13 +56,6 @@ export function useFavorites() {
       )
     },
 
-    // 여석을 바로 받는 연결이 없을 때도 1분을 기다리지 않고 방금 찜한 과목의 여석을 보여준다. 여러 개를 이어서 찜하면 마지막에 한 번만 받는다.
-    onSuccess: (_data, change) => {
-      if (!change.favorite) return
-      clearTimeout(seatsTimer)
-      seatsTimer = setTimeout(() => queryClient.invalidateQueries({ queryKey: SEATS_KEY }), SEATS_READY_MS)
-    },
-
     // 마지막 요청까지 끝나면 서버에 저장된 찜과 다시 맞춘다.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey: KEY }) === 1) queryClient.invalidateQueries({ queryKey: KEY })
@@ -70,9 +64,8 @@ export function useFavorites() {
 
   return {
     favoriteIds: query.data, // 아직 못 받았으면 undefined
-    isPending: query.isPending,
+    isPending: !query.data && !query.isError,
     isLoadFailed: query.isError,
-    isFetching: query.isFetching,
     reload: query.refetch,
     change: mutation.mutate,
     isSaveFailed: mutation.isError,

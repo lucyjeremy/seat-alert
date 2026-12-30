@@ -83,6 +83,9 @@ export async function login(key: string): Promise<void> {
 export async function logout(): Promise<void> {
   accessToken = null
   checkOk(await send('/session', { method: 'DELETE' }))
+  // 1초마다 받는 요청이 로그아웃하는 사이에 출입증을 새로 받았을 수 있다. 그것까지 버려야 정말 나간다.
+  await refreshing?.catch(() => {})
+  accessToken = null
 }
 
 export async function fetchAlertSwitch(): Promise<AlertSwitch> {

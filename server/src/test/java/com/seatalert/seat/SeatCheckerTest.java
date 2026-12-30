@@ -334,7 +334,7 @@ class SeatCheckerTest {
 
 		mockMvc.perform(get("/api/seats"))
 				.andExpect(status().isOk())
-				.andExpect(header().string("CDN-Cache-Control", "max-age=5"))
+				.andExpect(header().string("CDN-Cache-Control", "max-age=1"))
 				.andExpect(header().doesNotExist("Set-Cookie")) // 쿠키가 있으면 Vercel이 갖고 있지 않는다
 				.andExpect(jsonPath("$[?(@.courseId == %d)].seatsLeft".formatted(open.getId())).value(open.getSeatsLeft()))
 				.andExpect(jsonPath("$[?(@.courseId == %d)].checkedAt".formatted(open.getId())).isNotEmpty())

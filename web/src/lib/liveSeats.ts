@@ -27,7 +27,7 @@ const MAX_RETRY_MS = 5 * 60_000
 type Update = { checkedAt: string | null; seats: Seat[] }
 
 export type LiveState = {
-  isLive: boolean // 바뀐 여석을 바로 받고 있어서 1분마다 받지 않아도 되는지
+  isLive: boolean // 바뀐 여석을 바로 받고 있어서 1초마다 받지 않아도 되는지
   received: number // 받을 때마다 오른다. 여석이 그대로여도 화면이 지난 시간을 다시 계산하게 한다
 }
 
@@ -102,7 +102,7 @@ class LiveSeats {
     return this.isConnected && this.checkedAt !== null && Date.now() - Date.parse(this.checkedAt) <= FRESH_MS
   }
 
-  // 1분마다 받는 요청이 부른다. 바로 받는 중이면 서버에 묻지 않고 갖고 있는 여석을 돌려준다.
+  // 1초마다 받는 요청이 부른다. 바로 받는 중이면 서버에 묻지 않고 갖고 있는 여석을 돌려준다.
   readonly fetchSeats = async (): Promise<Seat[]> => {
     const current = this.getLiveSeats()
     if (current) return current
@@ -120,7 +120,7 @@ class LiveSeats {
     return this.isLive() ? this.queryClient.getQueryData<Seat[]>(SEATS_KEY) : undefined
   }
 
-  // 연결돼 있으면 live가 아니어도 바뀐 것은 이미 받았다. 요청의 답은 Vercel이 5초까지 갖고 있던 옛것일 수 있어서
+  // 연결돼 있으면 live가 아니어도 바뀐 것은 이미 받았다. 요청의 답은 Vercel이 1초까지 갖고 있던 옛것일 수 있어서
   // 더 나중에 확인한 과목만 쓴다. 두 시각 모두 서버가 적은 것이라 이 기기의 시계가 틀려도 된다.
   private keepNewer(seats: Seat[]): Seat[] {
     const current = this.isConnected ? this.queryClient.getQueryData<Seat[]>(SEATS_KEY) : undefined
@@ -169,8 +169,7 @@ class LiveSeats {
       checkedAt !== null && (this.checkedAt === null || Date.parse(checkedAt) > Date.parse(this.checkedAt))
     if (name === 'seats' || isNewer) this.checkedAt = checkedAt
 
-    // 새 소식이 없으면 여석을 건드리지 않는다. 건드릴 때마다 1분 타이머가 처음부터 다시 돌아서,
-    // 서버의 확인이 멈췄을 때 1분마다 받기로 돌아가지 못한다.
+    // 새 소식이 없으면 여석을 건드리지 않는다. 건드릴 때마다 1초마다 받기의 타이머가 처음부터 다시 돈다.
     if (name === 'seats') {
       this.queryClient.setQueryData<Seat[]>(SEATS_KEY, seats)
     } else if (seats.length > 0 || isNewer) {

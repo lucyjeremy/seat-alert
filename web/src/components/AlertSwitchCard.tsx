@@ -13,9 +13,11 @@ export function AlertSwitchCard({ state }: AlertSwitchCardProps) {
   const queryKey = ['admin', 'alerts']
   const change = useMutation({
     mutationFn: changeAlertSwitch,
-    // 누르기 전에 부른 답이 늦게 와서 바뀐 상태를 덮지 않게 한다.
-    onMutate: () => queryClient.cancelQueries({ queryKey }),
-    onSuccess: (newState) => queryClient.setQueryData(queryKey, newState),
+    // 바뀌기 전에 부른 답이 늦게 와서 바뀐 상태를 덮지 않게 한다. 1초마다 받아서 바꾸는 사이에도 부른다.
+    onSuccess: async (newState) => {
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, newState)
+    },
     // 바뀌었는지 모르니 지금 상태를 다시 물어본다.
     onError: () => queryClient.invalidateQueries({ queryKey }),
   })
