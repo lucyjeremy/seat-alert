@@ -4,9 +4,12 @@ import { COURSE_COLUMNS } from '../lib/courseColumns'
 import { findOpenCourses } from '../lib/findOpenCourses'
 import { REGISTRATION_PAGE_URL } from '../lib/registrationPage'
 import { useCourses } from '../lib/useCourses'
+import { useFavorites } from '../lib/useFavorites'
 import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import type { Course } from '../types/course'
 import { CopyButton } from './CopyButton'
+import { FavoriteButton } from './FavoriteButton'
+import { FavoriteSaveError } from './FavoriteSaveError'
 import { Footer } from './Footer'
 import { Notice } from './Notice'
 import { RetryMessage } from './RetryMessage'
@@ -26,6 +29,8 @@ export function CoursePage({ courseId }: { courseId: number }) {
     queryKey: ['favorite-count', courseId],
     queryFn: () => fetchFavoriteCount(courseId),
   })
+  const favorites = useFavorites()
+  const isFavorite = favorites.favoriteIds?.includes(courseId) ?? false
   const course = courses?.find((other) => other.id === courseId)
 
   return (
@@ -66,18 +71,30 @@ export function CoursePage({ courseId }: { courseId: number }) {
               />
             )}
 
-            <section className="mt-2 rounded-2xl bg-white p-6">
+            {favorites.isLoadFailed && (
+              <RetryMessage message="이 과목을 찜했는지 확인하지 못했어요." onRetry={() => favorites.reload()} />
+            )}
+
+            <section className="relative mt-2 rounded-2xl bg-white p-6">
               <p className="text-sm text-sub">
                 {course.category} · {course.credits}학점
               </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight">{course.name}</h1>
+              <h1 className="mt-1 pr-10 text-2xl font-bold tracking-tight">{course.name}</h1>
+              <div className="absolute top-3 right-3">
+                <FavoriteButton
+                  course={course}
+                  isFavorite={isFavorite}
+                  disabled={favorites.favoriteIds === undefined}
+                  onToggle={() => favorites.change({ courseIds: [courseId], favorite: !isFavorite })}
+                />
+              </div>
               <p className="mt-3 text-sm">
                 {course.professor} · {course.section}분반
               </p>
               <p className="mt-1 text-sm text-sub">{course.schedule}</p>
 
               <div className="mt-6">
-                <SeatCount course={course} isWatched={(favoriteCount ?? 0) > 0} />
+                <SeatCount course={course} isWatched={isFavorite || (favoriteCount ?? 0) > 0} />
               </div>
               {favoriteCount !== undefined && favoriteCount > 0 && (
                 <p className="mt-3 text-sm text-sub">
@@ -114,6 +131,8 @@ export function CoursePage({ courseId }: { courseId: number }) {
               <h2 className="text-lg font-semibold">지금 자리 있는 다른 과목</h2>
               <OpenCourses courses={findOpenCourses(courses, course)} />
             </section>
+
+            <FavoriteSaveError favorites={favorites} />
           </>
         )}
       </main>

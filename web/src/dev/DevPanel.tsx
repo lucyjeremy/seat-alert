@@ -35,11 +35,11 @@ export function DevPanel() {
 
   const checkNow = () =>
     run(async () => {
-      const { openings, sentAlerts } = await checkDevSeats()
+      const { openings, alerts } = await checkDevSeats()
       if (dev?.failing) return '읽기에 실패했어요. 1분 넘게 이어지면 확인 안 됨이 떠요.'
       if (openings.length === 0) return '새로 난 자리가 없어요. 서버가 1초마다 확인해서, 이미 찾아서 알렸을 수 있어요.'
       const names = openings.map((o) => `${o.courseName} ${o.section}분반`).join(', ')
-      return `자리가 났어요: ${names}. 보낸 알림 ${sentAlerts}개`
+      return `자리가 났어요: ${names}. 알림 ${alerts}개를 보내요.`
     })
 
   return (

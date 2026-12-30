@@ -22,6 +22,9 @@ export function AlertSchedule() {
     return <RetryMessage message="알림이 오는 날을 확인하지 못했어요." onRetry={() => refetch()} />
   }
 
+  // 앞으로 알림을 보낼 기간이 남아 있는지. 멈춘 동안 난 자리는 나중에도 알리지 않는다.
+  const hasNextAlerts = !data.stopped && data.periods.some((period) => period.alerts && !period.open)
+
   return (
     <div>
       {data.stopped && (
@@ -70,11 +73,18 @@ export function AlertSchedule() {
           지금은 등록된 수강신청 기간이 없어서 알림을 보내지 않아요. 다음 학기 날짜는 학교 공지가 나오면 넣을게요.
         </p>
       ) : (
-        <ul className="mt-1 divide-y divide-line">
-          {data.periods.map((period) => (
-            <PeriodRow key={period.startsAt} period={period} stopped={data.stopped} />
-          ))}
-        </ul>
+        <>
+          <ul className="mt-1 divide-y divide-line">
+            {data.periods.map((period) => (
+              <PeriodRow key={period.startsAt} period={period} stopped={data.stopped} />
+            ))}
+          </ul>
+          {hasNextAlerts && (
+            <p className="mt-2 text-sm text-sub">
+              신청할 수 없는 때에 난 자리는, 내 신청이 시작될 때까지 남아 있으면 그때 알려드려요.
+            </p>
+          )}
+        </>
       )}
     </div>
   )

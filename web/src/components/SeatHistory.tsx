@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { fetchSeatHistory } from '../api/seatHistory'
 import type { SeatRecord } from '../api/seatHistory'
 import { DevHistoryButton } from '../dev/DevHistoryButton'
-import { addLatest, findOpenings, formatDuration, toSeatPoints } from '../lib/seatHistory'
+import { isCheckedNow } from '../lib/isOpenNow'
+import { addLatest, findOpenings, formatDuration, hasOpenedWhileResting, toSeatPoints } from '../lib/seatHistory'
 import type { Opening } from '../lib/seatHistory'
 import { useRefreshingQuery } from '../lib/useRefreshingQuery'
 import type { Course } from '../types/course'
@@ -59,7 +60,7 @@ export function SeatHistory({ course }: { course: Course }) {
 
       {!records && !isError && <div aria-hidden="true" className="mt-3 h-72 rounded-2xl bg-white" />}
       {isError && <RetryMessage message="자리 기록을 받지 못했어요." onRetry={() => refetch()} />}
-      {records && <HistoryCard key={days} course={course} records={records} days={days} />}
+      {records && <HistoryCard key={days} course={course} saved={data} records={records} days={days} />}
       {import.meta.env.DEV && <DevHistoryButton courseId={course.id} />}
     </section>
   )
@@ -67,11 +68,21 @@ export function SeatHistory({ course }: { course: Course }) {
 
 type HistoryCardProps = {
   course: Course
-  records: Awaited<ReturnType<typeof fetchSeatHistory>>
+  saved: SeatRecord[] // 서버에 적힌 기록
+  records: SeatRecord[] // 아직 안 적힌 지금 여석까지 붙인 기록
   days: number
 }
 
-function HistoryCard({ course, records, days }: HistoryCardProps) {
+function describeOpenings(count: number, openedWhileResting: boolean, period: string): string {
+  if (count > 0) {
+    const more = openedWhileResting ? ' 확인을 쉬는 동안에도 자리가 났어요.' : ''
+    return `${period} 동안 자리가 ${count}번 났어요.${more}`
+  }
+  if (openedWhileResting) return '확인을 쉬는 동안 자리가 났어요. 언제 났는지는 몰라요.'
+  return `${period} 동안 새로 난 자리를 못 봤어요.` // 아무도 안 보는 동안 났다가 찬 것은 모른다
+}
+
+function HistoryCard({ course, saved, records, days }: HistoryCardProps) {
   // 마지막으로 확인한 때까지만 그린다. 그 뒤의 여석은 모른다.
   const lastRecordAt = records.length > 0 ? Date.parse(records[records.length - 1].changedAt) : 0
   const to = Math.max(lastRecordAt, course.seatsCheckedAt ? Date.parse(course.seatsCheckedAt) : 0)
@@ -93,18 +104,24 @@ function HistoryCard({ course, records, days }: HistoryCardProps) {
   return (
     <div className="mt-3 rounded-2xl bg-white p-6">
       <p className="font-medium">
-        {openings.length > 0 ? `${period} 동안 자리가 ${openings.length}번 났어요.` : `${period} 동안 새로 난 자리가 없어요.`}
+        {describeOpenings(openings.length, hasOpenedWhileResting(saved, from), period)}
       </p>
       <div className="mt-4">
         <SeatChart points={toSeatPoints(records, from)} openings={openings} from={from} to={to} />
       </div>
-      {openings.length > 0 && <Openings openings={openings} />}
+      {openings.length > 0 && <Openings openings={openings} isWatched={isCheckedNow(course)} />}
       <p className="mt-4 text-sm text-sub">누군가 찜해서 여석을 확인하던 동안의 기록이에요.</p>
     </div>
   )
 }
 
-function Openings({ openings }: { openings: Opening[] }) {
+function describeEnd({ lastedMinutes, isEndUnknown }: Opening, isWatched: boolean): string {
+  if (lastedMinutes !== null) return `${formatDuration(lastedMinutes)} 만에 참`
+  return isEndUnknown || !isWatched ? '언제까지 있었는지 몰라요' : '아직 있어요'
+}
+
+// isWatched는 지금도 여석을 확인하고 있는지. 확인을 쉬는 과목은 자리가 아직 있는지 모른다.
+function Openings({ openings, isWatched }: { openings: Opening[]; isWatched: boolean }) {
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? openings : openings.slice(0, OPENINGS_SHOWN)
 
@@ -117,10 +134,9 @@ function Openings({ openings }: { openings: Opening[] }) {
       <ul className="mt-1 divide-y divide-line text-sm">
         {shown.map((opening) => (
           <li key={opening.time} className="flex items-baseline justify-between gap-3 py-2.5">
-            <span className="tabular-nums">{OPENED_AT.format(opening.time)}</span>
-            <span className="shrink-0 text-sub">
-              {opening.seats}자리 ·{' '}
-              {opening.lastedMinutes === null ? '아직 있어요' : `${formatDuration(opening.lastedMinutes)} 만에 참`}
+            <span className="whitespace-nowrap tabular-nums">{OPENED_AT.format(opening.time)}</span>
+            <span className="text-right text-sub">
+              {opening.seats}자리 · {describeEnd(opening, isWatched)}
             </span>
           </li>
         ))}

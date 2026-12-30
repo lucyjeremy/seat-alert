@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest'
 import { makeCourse } from '../test/courses'
-import { addLatest, findOpenings, formatDuration, getSeatTicks, toSeatPoints } from './seatHistory'
+import {
+  addLatest,
+  findOpenings,
+  formatDuration,
+  getSeatTicks,
+  hasOpenedWhileResting,
+  toSeatPoints,
+} from './seatHistory'
 
 function at(time: string) {
   return Date.parse(`2026-08-20T${time}:00+09:00`)
@@ -27,10 +34,51 @@ test('앞의 기록이 없으면 모르는 때를 지어내지 않고 첫 기록
 
 test('0에서 늘어난 때와, 몇 분 만에 다시 찼는지를 찾는다', () => {
   expect(findOpenings(records, at('08:00'))).toEqual([
-    { time: at('11:00'), seats: 1, lastedMinutes: null },
-    { time: at('09:00'), seats: 2, lastedMinutes: 30 },
+    { time: at('11:00'), seats: 1, lastedMinutes: null, isEndUnknown: false },
+    { time: at('09:00'), seats: 2, lastedMinutes: 30, isEndUnknown: false },
   ])
   expect(findOpenings(records, at('10:00'))).toHaveLength(1)
+})
+
+test('확인을 쉬다가 다시 시작한 기록은 자리가 난 때로 세지 않고, 그 전에 난 자리는 언제까지 있었는지 모른다고 한다', () => {
+  const restartedOpen = [record('09:00', 1, 0), record('11:00', 5, 5), record('11:30', 5, 0)]
+  expect(findOpenings(restartedOpen, at('08:00'))).toEqual([])
+  expect(toSeatPoints(restartedOpen, at('08:00'))[1]).toEqual({ time: at('11:00'), seats: 5 })
+
+  const restartedFull = [record('09:00', 0, 2), record('11:00', 0, 0), record('11:10', 0, 1)]
+  expect(findOpenings(restartedFull, at('08:00'))).toEqual([
+    { time: at('11:10'), seats: 1, lastedMinutes: null, isEndUnknown: false },
+    { time: at('09:00'), seats: 2, lastedMinutes: null, isEndUnknown: true },
+  ])
+
+  // 다시 봤을 때 자리가 있었어도, 처음 난 자리가 그때까지 있었는지는 모른다.
+  const stillOpen = [record('09:00', 0, 2), record('11:00', 5, 5), record('11:30', 5, 0)]
+  expect(findOpenings(stillOpen, at('08:00'))).toEqual([
+    { time: at('09:00'), seats: 2, lastedMinutes: null, isEndUnknown: true },
+  ])
+})
+
+test('꽉 찬 뒤에 확인을 쉬었는데 다시 보니 자리가 있으면, 쉬는 동안 난 것을 안다', () => {
+  const opened = [record('09:00', 1, 0), record('11:00', 5, 5)]
+  expect(hasOpenedWhileResting(opened, at('08:00'))).toBe(true)
+  expect(hasOpenedWhileResting(opened, at('11:30'))).toBe(false) // 보고 있는 기간보다 앞이다
+
+  expect(hasOpenedWhileResting([record('09:00', 0, 2), record('11:00', 2, 2)], at('08:00'))).toBe(false)
+  expect(hasOpenedWhileResting([record('09:00', 0, 2), record('11:00', 0, 0)], at('08:00'))).toBe(false)
+  expect(hasOpenedWhileResting([record('11:00', 5, 5)], at('08:00'))).toBe(false) // 그 앞은 모른다
+  expect(hasOpenedWhileResting(records, at('08:00'))).toBe(false)
+})
+
+test('꽉 찼던 과목에 자리가 보이면 여석은 붙이지만, 난 때로는 서버의 기록이 온 뒤에 센다', () => {
+  const full = [record('09:00', 1, 0)]
+  const checkedAt = new Date(at('11:05')).toISOString()
+  const course = makeCourse({ seatsLeft: 5, seatsCheckedAt: checkedAt })
+  const added = addLatest(full, course).at(-1)!
+  expect(added).toEqual({ changedAt: checkedAt, before: 5, after: 5 })
+  expect(findOpenings(addLatest(full, course), at('08:00'))).toEqual([])
+
+  const later = { ...course, seatsCheckedAt: new Date(at('11:06')).toISOString() }
+  expect(addLatest(full, later, added).at(-1)).toBe(added)
 })
 
 test.each([

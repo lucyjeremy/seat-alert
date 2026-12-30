@@ -39,6 +39,45 @@ test('방금 찬 자리는 기록이 오기 전에도 찼다고 하고, 다시 �
   expect(screen.getByText('2자리 · 12분 만에 참')).toBeInTheDocument()
 })
 
+test('확인을 쉬어서 모르는 것은 모른다고 한다', async () => {
+  startFakeServer({ courses: [course], history: [ago(120, 0, 2), ago(60, 0, 0)] })
+  const { unmount } = renderPage(<SeatHistory course={course} />)
+  expect(await screen.findByText('2자리 · 언제까지 있었는지 몰라요')).toBeInTheDocument()
+  unmount()
+
+  startFakeServer({ courses: [course], history: [ago(120, 1, 0), ago(60, 5, 5)] })
+  const second = renderPage(<SeatHistory course={{ ...course, seatsLeft: 5 }} />)
+  expect(await screen.findByText('확인을 쉬는 동안 자리가 났어요. 언제 났는지는 몰라요.')).toBeInTheDocument()
+  second.unmount()
+
+  startFakeServer({ courses: [course], history: [ago(120, 0, 2), ago(90, 2, 0), ago(60, 5, 5)] })
+  const third = renderPage(<SeatHistory course={{ ...course, seatsLeft: 5 }} />)
+  expect(
+    await screen.findByText('하루 동안 자리가 1번 났어요. 확인을 쉬는 동안에도 자리가 났어요.'),
+  ).toBeInTheDocument()
+  third.unmount()
+
+  // 아무도 찜하지 않아서 지금 확인을 쉬는 과목
+  const seatsCheckedAt = new Date(now - 60 * MINUTE).toISOString()
+  startFakeServer({ courses: [course], history: [ago(120, 0, 2)] })
+  const fourth = renderPage(<SeatHistory course={{ ...course, seatsLeft: 2, seatsCheckedAt }} />)
+  expect(await screen.findByText('2자리 · 언제까지 있었는지 몰라요')).toBeInTheDocument()
+  fourth.unmount()
+
+  // 쉬기 전에 이미 찬 것은 안다.
+  startFakeServer({ courses: [course], history: [ago(120, 0, 2), ago(90, 2, 0)] })
+  renderPage(<SeatHistory course={{ ...course, seatsCheckedAt }} />)
+  expect(await screen.findByText('2자리 · 30분 만에 참')).toBeInTheDocument()
+})
+
+test('방금 난 자리는 기록이 오기 전에도 그래프에 보이고, 언제 났는지 지어내지 않는다', async () => {
+  startFakeServer({ courses: [course], history: [ago(120, 1, 0)] })
+  renderPage(<SeatHistory course={{ ...course, seatsLeft: 5 }} />)
+
+  expect(await screen.findByText('하루 동안 새로 난 자리를 못 봤어요.')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: /여석 변화 그래프/ }).previousElementSibling).toHaveTextContent('여석 5')
+})
+
 test('화살표로 여석이 바뀐 때를 하나씩 짚는다', async () => {
   startFakeServer({ courses: [course], history })
   renderPage(<SeatHistory course={course} />)

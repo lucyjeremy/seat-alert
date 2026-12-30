@@ -7,7 +7,14 @@ export type SeatPoint = { time: number; seats: number }
 export type Opening = {
   time: number // 자리가 난 시각
   seats: number // 그때 난 자리 수
-  lastedMinutes: number | null // 몇 분 만에 다시 꽉 찼는지. 아직 자리가 있으면 null
+  lastedMinutes: number | null // 몇 분 만에 다시 꽉 찼는지. 아직 자리가 있거나 모르면 null
+  isEndUnknown: boolean // 중간에 확인을 쉬어서 언제까지 자리가 있었는지 모르면 true
+}
+
+// 아무도 찜하지 않아서 확인을 쉬다가 다시 시작한 기록. 서버가 앞뒤를 같은 숫자로 적는다.
+// 그사이에 언제 바뀌었는지는 모른다.
+function isRestart(record: SeatRecord): boolean {
+  return record.before === record.after
 }
 
 // 기록을 그래프의 점으로 바꾼다. from보다 앞의 기록이 있으면 그때 여석으로 왼쪽 끝부터 그리고,
@@ -30,9 +37,19 @@ export function addLatest(records: SeatRecord[], course: Course, added?: SeatRec
   if (!last || !course.seatsCheckedAt || last.after === course.seatsLeft) return records
   const lastAt = Date.parse(last.changedAt)
   if (Date.parse(course.seatsCheckedAt) <= lastAt) return records
-  const isSame = added && added.before === last.after && added.after === course.seatsLeft
+  // 0에서 늘어난 자리는 방금 났는지, 확인을 쉬는 동안 났는지 아직 모른다. 서버의 기록이 올 때까지 '난 때'로 세지 않는다.
+  const before = last.after === 0 ? course.seatsLeft : last.after
+  const isSame = added && added.before === before && added.after === course.seatsLeft
   if (isSame && Date.parse(added.changedAt) > lastAt) return [...records, added]
-  return [...records, { changedAt: course.seatsCheckedAt, before: last.after, after: course.seatsLeft }]
+  return [...records, { changedAt: course.seatsCheckedAt, before, after: course.seatsLeft }]
+}
+
+// 꽉 찬 것까지 보고 확인을 쉬었는데, 다시 보니 자리가 있었는지. 쉬는 동안 났으니 언제 났는지는 모른다.
+export function hasOpenedWhileResting(records: SeatRecord[], from: number): boolean {
+  return records.some(
+    (record, index) =>
+      isRestart(record) && record.after > 0 && records[index - 1]?.after === 0 && Date.parse(record.changedAt) >= from,
+  )
 }
 
 // 0에서 늘어난 때만 찾는다. 새것부터 돌려준다.
@@ -41,9 +58,10 @@ export function findOpenings(records: SeatRecord[], from: number): Opening[] {
   records.forEach((record, index) => {
     const time = Date.parse(record.changedAt)
     if (time < from || record.before !== 0 || record.after === 0) return
-    const filled = records.slice(index + 1).find((later) => later.after === 0)
-    const lastedMinutes = filled ? Math.round((Date.parse(filled.changedAt) - time) / 60_000) : null
-    openings.push({ time, seats: record.after, lastedMinutes })
+    const end = records.slice(index + 1).find((later) => later.after === 0 || isRestart(later))
+    const isEndUnknown = end !== undefined && isRestart(end)
+    const lastedMinutes = end && !isEndUnknown ? Math.round((Date.parse(end.changedAt) - time) / 60_000) : null
+    openings.push({ time, seats: record.after, lastedMinutes, isEndUnknown })
   })
   return openings.reverse()
 }

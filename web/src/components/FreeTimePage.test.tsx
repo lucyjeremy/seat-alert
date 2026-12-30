@@ -23,7 +23,7 @@ function shownCourses() {
   return screen.queryAllByRole('article').map((card) => card.querySelector('h2 a')?.firstChild?.textContent)
 }
 
-test('수업을 넣으면 안 겹치고 지금 자리 있는 과목만 보여준다', async () => {
+test('수업을 넣으면 안 겹치고 지금 자리 있는 과목을 카드로 보여준다', async () => {
   startFakeServer({ courses })
   renderPage(<FreeTimePage />)
   expect(screen.getByText('듣는 수업을 하나 넣어보세요.')).toBeInTheDocument()
@@ -48,6 +48,61 @@ test('여석을 모르는 과목은 따로 보여주고, 거기서 바로 찜할
   await waitFor(() => expect(server.favorites).toEqual([4]))
 })
 
+test('꽉 찬 과목은 따로 보여주고, 찜해도 사라지지 않는다', async () => {
+  const server = startFakeServer({ courses })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+
+  expect(await screen.findByRole('heading', { name: '시간은 맞지만 지금은 꽉 찬 과목 1개' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '꽉 찬 과목 001분반 찜' }))
+
+  await waitFor(() => expect(server.favorites).toEqual([3]))
+  expect(screen.getByRole('button', { name: '꽉 찬 과목 001분반 찜', pressed: true })).toBeInTheDocument()
+})
+
+test('여석을 모르던 과목을 찜했는데 꽉 차 있으면, 사라지지 않고 꽉 찬 과목으로 옮겨진다', async () => {
+  const seats = courses.map((course) => ({ ...course, seatsCheckedAt: null as string | null }))
+  startFakeServer({ courses: seats })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+  await userEvent.click(await screen.findByRole('button', { name: '꽉 찬 과목 001분반 찜' }))
+
+  seats[2].seatsCheckedAt = new Date().toISOString() // 서버가 여석을 확인했다
+  expect(
+    await screen.findByRole('heading', { name: '시간은 맞지만 지금은 꽉 찬 과목 1개' }, { timeout: 8000 }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('빈 시간에 지금 자리 있는 과목 0개')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '꽉 찬 과목 001분반 찜', pressed: true })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '모르는 과목 001분반 찜' })).toBeInTheDocument()
+}, 12_000)
+
+test('다른 사람이 찜해서 꽉 찬 과목이 생겨도 보고 있던 목록은 접히지 않는다', async () => {
+  const seats = courses.map((course) => ({ ...course, seatsCheckedAt: null as string | null }))
+  startFakeServer({ courses: seats })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+  expect(await screen.findByText('빈 시간에 맞는 과목 3개')).toBeInTheDocument()
+
+  seats[2].seatsCheckedAt = new Date().toISOString()
+  expect(
+    await screen.findByRole('heading', { name: '시간은 맞지만 지금은 꽉 찬 과목 1개' }, { timeout: 8000 }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '모르는 과목 001분반 찜' })).toBeInTheDocument()
+}, 12_000)
+
+test('맞는 과목이 모두 꽉 찼으면 없다고 하지 않고, 정말 없을 때만 없다고 한다', async () => {
+  startFakeServer({ courses: [courses[0], courses[2]] })
+  renderPage(<FreeTimePage />)
+  await addClass(['월', '수'], '11:00', '12:15')
+
+  expect(await screen.findByText('빈 시간에 지금 자리 있는 과목 0개')).toBeInTheDocument()
+  expect(screen.getByText('꽉 찬 과목')).toBeInTheDocument()
+  expect(screen.queryByText('빈 시간에 맞는 과목이 없어요.')).not.toBeInTheDocument()
+
+  await addClass(['화'], '13:00', '14:00')
+  expect(await screen.findByText('빈 시간에 맞는 과목이 없어요.')).toBeInTheDocument()
+})
+
 test('아무도 찜하지 않았을 때는 없다고 하지 않고, 시간이 맞는 과목을 바로 보여준다', async () => {
   const unchecked = courses.map((course) => ({ ...course, seatsCheckedAt: null }))
   const server = startFakeServer({ courses: unchecked })
@@ -55,7 +110,7 @@ test('아무도 찜하지 않았을 때는 없다고 하지 않고, 시간이 �
   await addClass(['월', '수'], '11:00', '12:15')
 
   expect(await screen.findByText('빈 시간에 맞는 과목 3개')).toBeInTheDocument()
-  expect(screen.queryByText('지금은 맞는 과목이 없어요.')).not.toBeInTheDocument()
+  expect(screen.queryByText('빈 시간에 맞는 과목이 없어요.')).not.toBeInTheDocument()
   expect(screen.queryByText('겹치는 과목')).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: '맞는 과목 001분반 찜' }))

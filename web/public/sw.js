@@ -1,6 +1,6 @@
 // 서비스 워커. 화면이 닫혀 있어도 알림이 오면 브라우저가 이 파일을 깨워서 실행한다.
 
-// 서버의 SeatAlerter.java가 보낸 내용으로 알림을 띄운다.
+// 서버의 AlertPlanner.java가 보낸 내용으로 알림을 띄운다.
 self.addEventListener('push', (event) => {
   const { title, body, tag, url } = event.data.json()
   event.waitUntil(

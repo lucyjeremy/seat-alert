@@ -20,8 +20,8 @@ import { TimetableGrid } from './TimetableGrid'
 import { BackLink } from './ui/BackLink'
 import { Button } from './ui/Button'
 
-// 여석을 모르는 과목은 많을 수 있어서 한꺼번에 그리지 않는다. 느린 폰에서 화면이 멈춘다.
-const UNCHECKED_PAGE_SIZE = 30
+// 자리가 없거나 모르는 과목은 많을 수 있어서 한꺼번에 그리지 않는다. 느린 폰에서 화면이 멈춘다.
+const PAGE_SIZE = 30
 
 // 내 시간표를 넣으면 빈 시간에 들어가는 과목을 보여준다. 지금 자리 있는 과목이 먼저다.
 export function FreeTimePage() {
@@ -98,9 +98,12 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
     )
   }
 
-  const { open, unchecked, noTimeCount } = findFreeTimeCourses(allCourses, toSlots(classes))
+  const { open, full, unchecked, noTimeCount } = findFreeTimeCourses(allCourses, toSlots(classes))
   // 여석을 아는 과목이 없을 뿐인데 '없다'고 하면 헷갈린다. 시간이 맞는 과목을 바로 보여준다.
-  const onlyUnchecked = open.length === 0 && unchecked.length > 0
+  const onlyUnchecked = open.length === 0 && full.length === 0 && unchecked.length > 0
+  const hasNone = open.length === 0 && full.length === 0 && unchecked.length === 0
+  // 누가 찜해서 여석을 아는 과목이 생겨도, 보고 있던 목록이 갑자기 접히지 않게 펼친 것으로 해둔다.
+  if (onlyUnchecked && !showUnchecked) setShowUnchecked(true)
 
   return (
     <section className="mt-8">
@@ -115,10 +118,18 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
           onRetry={() => refetch()}
         />
       )}
-      {open.length === 0 && !onlyUnchecked && (
-        <p className="mt-3 rounded-2xl bg-white px-6 py-12 text-center">지금은 맞는 과목이 없어요.</p>
+      {hasNone && (
+        <p className="mt-3 rounded-2xl bg-white px-6 py-12 text-center">빈 시간에 맞는 과목이 없어요.</p>
       )}
       <CourseGrid courses={open} allCourses={allCourses} favorites={favorites} />
+
+      {full.length > 0 && (
+        <div className="mt-8">
+          <h2 className="font-semibold">시간은 맞지만 지금은 꽉 찬 과목 {full.length.toLocaleString()}개</h2>
+          <p className="mt-1 text-sm text-sub">찜하고 알림을 켜두면, 자리가 났을 때 내가 신청할 수 있는 날에만 알려드려요.</p>
+          <CourseRows courses={full} favorites={favorites} />
+        </div>
+      )}
 
       {onlyUnchecked && (
         <p className="mt-1 text-sm text-sub">여석은 아직 몰라요. 하트를 누르면 곧 확인하고, 자리가 있으면 맨 위에 나와요.</p>
@@ -140,10 +151,7 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
           </Button>
         </div>
       )}
-      {(onlyUnchecked || showUnchecked) && (
-        // 하나를 찜해서 자리가 나와도, 보고 있던 목록이 갑자기 접히지 않게 펼친 것으로 해둔다.
-        <UncheckedCourses courses={unchecked} favorites={favorites} onFavorite={() => setShowUnchecked(true)} />
-      )}
+      {showUnchecked && <CourseRows courses={unchecked} favorites={favorites} />}
 
       {noTimeCount > 0 && (
         <p className="mt-6 text-sm text-sub">강의시간을 읽을 수 없는 과목 {noTimeCount}개는 뺐어요.</p>
@@ -153,15 +161,14 @@ function FreeTimeResult({ classes }: { classes: MyClass[] }) {
   )
 }
 
-type UncheckedCoursesProps = {
+type CourseRowsProps = {
   courses: Course[]
   favorites: Favorites
-  onFavorite: () => void
 }
 
-// 여석을 모르니까 숫자는 보여주지 않고, 찜해서 확인하게 한다.
-function UncheckedCourses({ courses, favorites, onFavorite }: UncheckedCoursesProps) {
-  const [limit, setLimit] = useState(UNCHECKED_PAGE_SIZE)
+// 꽉 찼거나 여석을 모르는 과목. 여석 숫자는 보여줄 것이 없어서 빼고, 찜할 수 있게 한다.
+function CourseRows({ courses, favorites }: CourseRowsProps) {
+  const [limit, setLimit] = useState(PAGE_SIZE)
   const hiddenCount = Math.max(courses.length - limit, 0)
   if (courses.length === 0) return null
 
@@ -174,7 +181,9 @@ function UncheckedCourses({ courses, favorites, onFavorite }: UncheckedCoursesPr
             <li key={course.id} className="flex items-center justify-between gap-3 py-3">
               <div>
                 <p className="font-medium">
-                  {course.name} <span className="font-normal text-sub">{course.section}분반</span>
+                  <a href={`/courses/${course.id}`} className="underline-offset-4 hover:underline">
+                    {course.name} <span className="font-normal text-sub">{course.section}분반</span>
+                  </a>
                 </p>
                 <p className="text-sm text-sub">
                   {course.category} · {course.professor}
@@ -185,17 +194,14 @@ function UncheckedCourses({ courses, favorites, onFavorite }: UncheckedCoursesPr
                 course={course}
                 isFavorite={isFavorite}
                 disabled={favorites.favoriteIds === undefined}
-                onToggle={() => {
-                  onFavorite()
-                  favorites.change({ courseIds: [course.id], favorite: !isFavorite })
-                }}
+                onToggle={() => favorites.change({ courseIds: [course.id], favorite: !isFavorite })}
               />
             </li>
           )
         })}
       </ul>
       {hiddenCount > 0 && (
-        <Button color="plain" size="large" wide onClick={() => setLimit(limit + UNCHECKED_PAGE_SIZE)} className="mt-4">
+        <Button color="plain" size="large" wide onClick={() => setLimit(limit + PAGE_SIZE)} className="mt-4">
           더 보기 <span className="font-normal text-sub">남은 {hiddenCount.toLocaleString()}개</span>
         </Button>
       )}

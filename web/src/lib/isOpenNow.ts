@@ -4,7 +4,7 @@ import type { Course } from '../types/course'
 const MAX_AGE_MS = 5 * 60_000
 
 // 여석을 방금 확인했는지. 아무도 찜하지 않은 과목은 서버가 확인하지 않는다.
-export function isCheckedNow(course: Course, now: number): boolean {
+export function isCheckedNow(course: Course, now = Date.now()): boolean {
   if (course.seatsUnknown || !course.seatsCheckedAt) return false
   return now - Date.parse(course.seatsCheckedAt) <= MAX_AGE_MS
 }

@@ -114,6 +114,27 @@ test('여석이 바뀌면 새로고침하지 않아도 5초 안에 화면이 바
   await expect(page.getByText('2자리 · 1분 만에 참')).toBeVisible()
 })
 
+test('과목 화면에서 찜하면 여석을 확인하고, 꽉 찬 과목은 빈 시간 찾기에서도 사라지지 않는다', async ({ page, request }) => {
+  const id = await findCourseId(request, '동네 빵집 철학', '001') // 화목 13:30
+  await page.goto(`/courses/${id}`)
+  const saved = page.waitForResponse((response) => response.url().endsWith(`/api/favorites/${id}`))
+  await heart(page, '동네 빵집 철학', '001').click()
+  await saved
+  await changeSeats(request, id, 0)
+  await expect(page.getByText('자리 없음')).toBeVisible()
+
+  await page.goto('/free-time')
+  await page.getByRole('button', { name: '수', exact: true }).click()
+  await page.getByLabel('시작').fill('14:00')
+  await page.getByLabel('끝').fill('15:00')
+  await page.getByRole('button', { name: '수업 넣기' }).click()
+  await expect(page.getByRole('heading', { name: /시간은 맞지만 지금은 꽉 찬 과목/ })).toBeVisible()
+  await expect(heart(page, '동네 빵집 철학', '001')).toHaveAttribute('aria-pressed', 'true')
+
+  // 다음 시험이 이 과목에 자리가 있다고 본다.
+  await changeSeats(request, id, 3)
+})
+
 test('내 수업과 안 겹치면서 지금 자리 있는 과목만 찾는다', async ({ page, request }) => {
   await page.goto('/')
   await heart(page, '새벽 산책 심리학', '001').click() // 월수 13:30
