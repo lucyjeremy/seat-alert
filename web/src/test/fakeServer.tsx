@@ -53,5 +53,7 @@ export function startFakeServer({ courses, favorites = [], history = [], failing
 export function renderPage(page: ReactNode) {
   // 실패를 바로 볼 수 있게 다시 시도하지 않는다.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{page}</QueryClientProvider>)
+  return render(page, {
+    wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+  })
 }

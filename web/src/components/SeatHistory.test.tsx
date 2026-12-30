@@ -27,6 +27,18 @@ test('고른 기간에 자리가 몇 번 났고 몇 분 만에 찼는지 보여�
   expect(screen.getByText('5자리 · 10분 만에 참')).toBeInTheDocument()
 })
 
+test('방금 찬 자리는 기록이 오기 전에도 찼다고 하고, 다시 확인할 때마다 걸린 시간이 늘지 않는다', async () => {
+  startFakeServer({ courses: [course], history: [ago(12, 0, 2)] })
+  const { rerender } = renderPage(<SeatHistory course={{ ...course, seatsLeft: 2 }} />)
+  expect(await screen.findByText('2자리 · 아직 있어요')).toBeInTheDocument()
+
+  rerender(<SeatHistory course={course} />)
+  expect(screen.getByText('2자리 · 12분 만에 참')).toBeInTheDocument()
+
+  rerender(<SeatHistory course={{ ...course, seatsCheckedAt: new Date(now + 10 * MINUTE).toISOString() }} />)
+  expect(screen.getByText('2자리 · 12분 만에 참')).toBeInTheDocument()
+})
+
 test('화살표로 여석이 바뀐 때를 하나씩 짚는다', async () => {
   startFakeServer({ courses: [course], history })
   renderPage(<SeatHistory course={course} />)

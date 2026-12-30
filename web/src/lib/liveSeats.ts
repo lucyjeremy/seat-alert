@@ -108,7 +108,7 @@ class LiveSeats {
     if (current) return current
     try {
       const seats = await fetchSeats()
-      return this.getLiveSeats() ?? seats // 받는 사이에 연결됐으면 연결로 받은 것이 더 새것이다
+      return this.getLiveSeats() ?? this.keepNewer(seats) // 받는 사이에 연결됐으면 연결로 받은 것이 더 새것이다
     } catch (error) {
       const seats = this.getLiveSeats()
       if (seats) return seats
@@ -118,6 +118,18 @@ class LiveSeats {
 
   private getLiveSeats(): Seat[] | undefined {
     return this.isLive() ? this.queryClient.getQueryData<Seat[]>(SEATS_KEY) : undefined
+  }
+
+  // 연결돼 있으면 live가 아니어도 바뀐 것은 이미 받았다. 요청의 답은 Vercel이 5초까지 갖고 있던 옛것일 수 있어서
+  // 더 나중에 확인한 과목만 쓴다. 두 시각 모두 서버가 적은 것이라 이 기기의 시계가 틀려도 된다.
+  private keepNewer(seats: Seat[]): Seat[] {
+    const current = this.isConnected ? this.queryClient.getQueryData<Seat[]>(SEATS_KEY) : undefined
+    if (!current) return seats
+    const checkedAt = new Map(current.map((seat) => [seat.courseId, Date.parse(seat.checkedAt)]))
+    return mergeChanges(
+      current,
+      seats.filter((seat) => Date.parse(seat.checkedAt) > (checkedAt.get(seat.courseId) ?? 0)),
+    )
   }
 
   // 화면을 보고 있을 때만 연결한다.

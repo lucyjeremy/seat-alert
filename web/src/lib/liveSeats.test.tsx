@@ -202,6 +202,29 @@ test('먼저 보낸 요청이 연결보다 늦게 오거나 실패해도 새 여
   expect(result.current.data?.[0].seatsLeft).toBe(6)
 })
 
+test.each([
+  ['기기의 시계가 3분 빨라도', 3 * MINUTE],
+  ['서버가 3분째 일부를 못 읽어도', 0],
+])('%s, 늦게 온 옛 답이 방금 받은 여석을 덮지 않는다', async (_, clockAhead) => {
+  const server = (msAgo: number) => at(clockAhead + msAgo) // 서버의 시계로 잰 시각
+  const allCheckedAt = server(clockAhead ? 0 : 3 * MINUTE)
+  const { result } = openPage()
+  await wait(0)
+  const old = server(6 * SECOND)
+  const seats = [seat({ checkedAt: old }), seat({ courseId: 2, checkedAt: old, watched: false })]
+  FakeEventSource.last.send('seats', { checkedAt: allCheckedAt, seats })
+  FakeEventSource.last.send('changes', { checkedAt: allCheckedAt, seats: [seat({ seatsLeft: 0, checkedAt: server(0) })] })
+
+  // Vercel이 5초 전에 받아둔 답. 1번 과목은 그 뒤에 꽉 찼고, 2번 과목은 이 답이 더 새것이다.
+  const newer = server(5 * SECOND)
+  answer = () =>
+    Response.json([seat({ seatsLeft: 2, checkedAt: newer }), seat({ courseId: 2, seatsLeft: 7, checkedAt: newer })])
+  await act(async () => result.current.refetch())
+  await wait(0)
+  expect(seatRequests).toBe(2)
+  expect(result.current.data?.map((course) => course.seatsLeft)).toEqual([0, 7])
+})
+
 test('화면을 안 보는 동안은 닫고, 다시 보면 바로 연결한다', async () => {
   openPage()
   await wait(0)
@@ -216,6 +239,19 @@ test('화면을 안 보는 동안은 닫고, 다시 보면 바로 연결한다',
   expect(FakeEventSource.all).toHaveLength(2)
 })
 
+test('안 보이는 채로 열리거나, 다시 걸기를 기다리다 숨으면 연결하지 않는다', async () => {
+  hide(true)
+  openPage()
+  await wait(10 * MINUTE)
+  expect(FakeEventSource.all).toHaveLength(0)
+
+  hide(false)
+  FakeEventSource.last.refuse()
+  hide(true)
+  await wait(10 * MINUTE)
+  expect(FakeEventSource.all).toHaveLength(1)
+})
+
 test('45초 동안 조용하면 닫고 다시 연결하면서 여석을 한 번 받는다', async () => {
   openPage()
   await wait(0)
@@ -226,6 +262,35 @@ test('45초 동안 조용하면 닫고 다시 연결하면서 여석을 한 번 
   await wait(SECOND)
   expect(FakeEventSource.all).toHaveLength(2)
   expect(FakeEventSource.all[0].readyState).toBe(2)
+  expect(seatRequests).toBe(2)
+})
+
+test('처음부터 아무것도 안 오면 45초 뒤에 닫고, 바로 다시 걸지는 않는다', async () => {
+  openPage()
+  await wait(45 * SECOND)
+  expect(FakeEventSource.all).toHaveLength(1)
+  expect(FakeEventSource.last.readyState).toBe(2)
+  await wait(29 * SECOND)
+  expect(FakeEventSource.all).toHaveLength(1)
+  await wait(SECOND)
+  expect(FakeEventSource.all).toHaveLength(2)
+})
+
+test('다시 거는 때가 화면마다 다르고, 다시 걸 때마다 여석을 또 받지는 않는다', async () => {
+  vi.mocked(Math.random).mockReturnValue(0.99)
+  openPage()
+  await wait(0)
+  FakeEventSource.last.send('seats', { checkedAt: at(0), seats: [seat()] })
+  FakeEventSource.last.refuse()
+  await wait(14 * SECOND)
+  expect(FakeEventSource.all).toHaveLength(1)
+  for (let i = 0; i < 3; i++) {
+    await wait(15 * SECOND)
+    expect(FakeEventSource.all).toHaveLength(2 + i)
+    FakeEventSource.last.refuse()
+  }
+  expect(seatRequests).toBe(1) // 59초. 1분마다 받는 것 말고는 묻지 않는다
+  await wait(SECOND)
   expect(seatRequests).toBe(2)
 })
 
