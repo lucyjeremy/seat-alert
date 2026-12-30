@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { SEATS_KEY } from '../lib/liveSeats'
 import { useCourses } from '../lib/useCourses'
 import { useFavorites } from '../lib/useFavorites'
 import { changeDevClock, fetchDevClock } from './devClock'
@@ -27,7 +28,7 @@ export function DevPanel() {
       setMessage('서버에 부탁하지 못했어요. 서버가 켜져 있는지 봐주세요.')
     }
     await queryClient.invalidateQueries({ queryKey: ['dev-seats'] })
-    await queryClient.invalidateQueries({ queryKey: ['seats'] })
+    await queryClient.invalidateQueries({ queryKey: SEATS_KEY })
     await queryClient.invalidateQueries({ queryKey: ['dev-clock'] })
     await queryClient.invalidateQueries({ queryKey: ['alert-schedule'] })
   }
@@ -46,7 +47,7 @@ export function DevPanel() {
       <summary className="cursor-pointer py-4 font-medium">개발용: 가짜 여석 바꾸기</summary>
       <div className="pb-5">
         <p className="text-sub">
-          학교 쪽 여석이 바뀐 것처럼 흉내 내요. 서버는 1초 안에 알아채고, 화면의 숫자는 1분 안에 바뀌어요. 지금 확인하기를 누르면 바로 바뀌어요.
+          학교 쪽 여석이 바뀐 것처럼 흉내 내요. 서버는 1초 안에 알아채고, 찜한 과목은 화면의 숫자도 바로 바뀌어요.
         </p>
 
         {clock && (

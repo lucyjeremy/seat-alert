@@ -30,6 +30,7 @@ export function startFakeServer({ courses, favorites = [], history = [], failing
             seatsLeft,
             checkedAt: seatsCheckedAt,
             unknown: seatsUnknown,
+            watched: true,
           })),
       )
     }
